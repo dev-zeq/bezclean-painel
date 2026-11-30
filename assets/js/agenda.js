@@ -71,6 +71,7 @@ async function openDetails(id, { signal, onError = toast } = {}) {
   $("confirmBtn").hidden = data.status !== "provisorio";
   renderAppointmentReview(data);
   $("cancelBtn").hidden = data.status === "cancelado";
+  $("newQuoteBtn").hidden = !data.cliente_id || ManageCore.isArchived(data.clientes);
   const block = ManageCore.appointmentBlock(data);
   $("appointmentMenu").innerHTML = block ? "" : Manage.menu([{ id: "delete", icon: "🗑️", label: "Excluir atendimento (teste)", danger: true }]);
   Manage.bindMenu($("appointmentMenu"), { delete: deleteAppointment });
@@ -133,6 +134,13 @@ function renderAppointmentReview(appointment) {
   $("appointmentReviewBtn").hidden = !reviewClient(appointment);
   $("appointmentReviewStatus").textContent = "";
 }
+
+$("newQuoteBtn").onclick = () => {
+  const a = currentAppointment;
+  if (!a?.cliente_id) return;
+  const address = a.endereco || a.clientes?.endereco || "";
+  location.href = "orcamentos.html?novo_cliente=" + encodeURIComponent(a.cliente_id) + (address ? "&endereco=" + encodeURIComponent(address) : "");
+};
 
 $("appointmentReviewBtn").onclick = () => {
   const client = reviewClient(currentAppointment);
