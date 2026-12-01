@@ -13,7 +13,7 @@ const dateKey = date => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", t
 const today = dateKey(new Date());
 const tomorrow = dateKey(new Date(Date.now() + 86400000));
 const slot = (day, time) => new Date(day + "T" + time + ":00-03:00").toISOString();
-const client = { id: "cliente-teste", nome: "Cliente de teste", telefone: "47999990000", cidade: "Itapema", bairro: "Centro" };
+const client = { id: "30000000-0000-4000-8000-0000000000a1", nome: "Cliente de teste", telefone: "47999990000", cidade: "Itapema", bairro: "Centro" };
 const apartment = { id: "apartamento-teste", nome: "Apartamento de teste", edificio: "Edifício de teste", ativo: true, airbnb: true };
 const created = (id, day, start, end, extra = {}) => ({
   id, inicio_em: slot(day, start), fim_em: slot(day, end), descricao_servico: "Limpeza de teste",
@@ -135,6 +135,15 @@ const reserved = createAssistantHandler(
         return say(Object.entries(result.livres_por_dia).map(([day, slots]) => day.split("-").reverse().join("/") + ": " + (slots.join(", ") || "sem janelas")).join("\n"));
       }
       if (last.tool_call_id === "preview-ver_agenda") return say("Encontrei " + result.atendimentos.length + " atendimento(s) e " + result.bloqueios.length + " bloqueio(s). Toque para abrir.");
+      const asked = [...messages].reverse().find(m => m.role === "user")?.content?.toLowerCase() || "";
+      if (last.tool_call_id === "preview-buscar_clientes" && /altere|mude|arquive|restaure/.test(asked)) {
+        const found = result.clientes[0];
+        if (!found) return say("Não encontrei esse cliente.");
+        const next = /arquive|restaure/.test(asked)
+          ? ["propor_arquivar_cliente", { cliente_id: found.id, arquivar: !/restaure/.test(asked) }]
+          : ["propor_cliente", { cliente_id: found.id, telefone: "47 98888-7777", bairro: "Meia Praia" }];
+        return use(...next);
+      }
       if (last.tool_call_id === "preview-buscar_clientes") {
         const found = result.clientes[0];
         if (!found) return say("Não encontrei esse cliente.");
@@ -149,6 +158,8 @@ const reserved = createAssistantHandler(
     const question = rawQuestion.toLowerCase();
     const date = question.includes("amanhã") || question.includes("amanha") ? tomorrow : today;
 
+    if (/cadastr/.test(question) && /cliente/.test(question)) return use("propor_cliente", { nome: "Joana Prado", telefone: "47 91234-5678", cidade: "Itapema", bairro: "Centro" });
+    if (/altere|mude|arquive|restaure/.test(question)) return use("buscar_clientes", { termo: "Cliente de teste", incluir_arquivados: /restaure/.test(question) });
     if (/guardei|registre|guardar/.test(question)) return use("propor_deposito", { valor: Number((question.match(/r\$\s*(\d+(?:[.,]\d+)?)/) || [])[1]?.replace(",", ".")) || 350, meta: /c[aâ]mera/.test(question) ? "câmera" : "" });
     if (/meta|falta|atrasad|guardar por dia|nesta semana/.test(question)) return use("metas_financeiras", { meta: /c[aâ]mera/.test(question) ? "câmera" : "" });
     if (/bloque/.test(question)) return use("propor_bloqueio", { data: date, hora_inicio: "10:00", hora_fim: "12:00", motivo: "Compromisso" });

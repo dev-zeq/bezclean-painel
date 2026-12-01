@@ -1,5 +1,11 @@
 # Progresso — Painel Bezclean
 
+## Assistente Bez mexe em clientes — 01/12/2026
+
+- Duas ferramentas novas no nível **Agir**: `propor_cliente` (cadastrar ou alterar dados) e `propor_arquivar_cliente` (arquivar ou restaurar). Sempre por cartão de confirmação; o navegador grava pelos mesmos caminhos da tela Clientes. O Assistente **nunca exclui** cliente.
+- Regras: nome e WhatsApp com DDD para cadastrar; WhatsApp repetido é recusado (inclusive de cliente arquivado, como no banco); alteração mostra "antes → depois" e só leva o que mudou; arquivar avisa de agendamentos futuros e orçamentos em aberto. A busca de clientes agora devolve o `id` e aceita incluir arquivados.
+- Testes: 8 novos (`tests/clientes-assistente.test.mjs`); fluxos conferidos na prévia local. Sem mudança de banco.
+
 ## Metas Financeiras — 01/12/2026
 
 - Nova seção **Metas Financeiras** (menu, ícone de alvo): várias metas, dashboard, gráfico planejado × real, calendário de hábito, "Guardar dinheiro" com atalhos, histórico editável, equipamentos e lembretes. Cartão compacto com ocultar valores na página inicial e consulta/cartão de depósito no Assistente Bez. Detalhes e regras em [Metas Financeiras](supabase/metas-financeiras.md).

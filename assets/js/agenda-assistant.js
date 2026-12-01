@@ -739,6 +739,33 @@
       return { message: "Horário bloqueado." };
     },
 
+    async cliente_novo(payload) {
+      // Nova tentativa depois de uma falha não duplica: o id criado fica no cartão.
+      if (payload.criado_id) return { message: "Cliente já cadastrado.", href: "./clientes.html", hrefLabel: "Ver clientes" };
+      const { data, error } = await panelSupabase.from("clientes").insert({ ...payload.cliente }).select("id").single();
+      if (error) throw new Error(errorText(error, "Não foi possível cadastrar o cliente."));
+      payload.criado_id = data.id;
+      return { message: "Cliente cadastrado.", href: "./clientes.html", hrefLabel: "Ver clientes" };
+    },
+
+    async cliente_editar(payload) {
+      const { data, error } = await panelSupabase.from("clientes")
+        .update({ ...payload.campos, updated_at: new Date().toISOString() })
+        .eq("id", payload.cliente_id).select("id").maybeSingle();
+      if (error) throw new Error(errorText(error, "Não foi possível alterar o cliente."));
+      if (!data) throw new Error("Cliente não encontrado. Abra Clientes e confira.");
+      return { message: "Dados do cliente atualizados.", href: "./clientes.html", hrefLabel: "Ver clientes" };
+    },
+
+    async cliente_arquivar(payload) {
+      const { data, error } = await panelSupabase.from("clientes")
+        .update({ arquivado_em: payload.arquivar ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
+        .eq("id", payload.cliente_id).select("id").maybeSingle();
+      if (error) throw new Error(errorText(error, "Não foi possível atualizar o cliente."));
+      if (!data) throw new Error("Cliente não encontrado. Abra Clientes e confira.");
+      return { message: payload.arquivar ? "Cliente arquivado." : "Cliente restaurado.", href: "./clientes.html", hrefLabel: "Ver clientes" };
+    },
+
     async meta_deposito(payload) {
       // A chave vem do cartão: confirmar duas vezes não duplica o registro.
       const { error } = await panelSupabase.from("metas_financeiras_movimentacoes").insert({

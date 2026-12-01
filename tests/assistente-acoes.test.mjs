@@ -28,7 +28,7 @@ test("permissões: tudo ligado por padrão e cada nível tira só as suas ferram
   assert.deepEqual(permissoes({}), { consultar: true, redigir: true, agir: true });
   assert.deepEqual(permissoes({ assistente: { agir: false } }), { consultar: true, redigir: true, agir: false });
   const nomes = perm => ferramentasPermitidas(perm).map(f => f.function.name);
-  assert.equal(nomes(permissoes({})).length, 18);
+  assert.equal(nomes(permissoes({})).length, 20);
   assert.ok(!nomes(permissoes({ assistente: { agir: false } })).some(n => n.startsWith("propor_")));
   assert.deepEqual(nomes(permissoes({ assistente: { consultar: false, agir: false } })), ["modelos_mensagem", "link_whatsapp"]);
   assert.match(promptSistema(new Date(now), { consultar: true, redigir: false, agir: true }), /desligou em Configurações: redigir mensagens/);

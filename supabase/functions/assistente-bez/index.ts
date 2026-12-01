@@ -32,6 +32,7 @@ import {
   validarHistorico
 } from "./ferramentas.mjs";
 import { filtrarMetas, montarDeposito, resumoMetas } from "./metas.mjs";
+import { montarArquivarCliente, montarCliente } from "./clientes.mjs";
 
 type Config = {
   base: string;
@@ -331,9 +332,10 @@ export function createAssistantHandler(config: Config, requestUpstream = fetch, 
           const like = "*" + term + "*";
           const ors = ["nome.ilike." + like, "bairro.ilike." + like, "cidade.ilike." + like, "telefone.ilike." + like];
           if (digits.length >= 4 && digits !== term) ors.push("telefone.ilike.*" + digits + "*");
+          const withArchived = args.incluir_arquivados === true;
           const clients = await rest("clientes?" + new URLSearchParams({
-            select: "id,nome,telefone,endereco,bairro,cidade,observacoes",
-            arquivado_em: "is.null", or: "(" + ors.join(",") + ")", order: "nome.asc", limit: "15"
+            select: "id,nome,telefone,email,endereco,bairro,cidade,observacoes,arquivado_em",
+            ...(withArchived ? {} : { arquivado_em: "is.null" }), or: "(" + ors.join(",") + ")", order: "nome.asc", limit: "15"
           }));
           if (!clients.length) return { clientes: [] };
           const history = await rest("agendamentos?" + new URLSearchParams({
@@ -343,6 +345,7 @@ export function createAssistantHandler(config: Config, requestUpstream = fetch, 
           }));
           return {
             clientes: clients.map(c => ({
+              id: c.id, arquivado: Boolean(c.arquivado_em), email: c.email || null,
               nome: c.nome, telefone: c.telefone || null, endereco: c.endereco || null,
               bairro: c.bairro || null, cidade: c.cidade || null, observacoes: c.observacoes || null,
               ultimos_atendimentos: history.filter(h => h.cliente_id === c.id).slice(0, 5).map(h => ({
@@ -500,6 +503,28 @@ export function createAssistantHandler(config: Config, requestUpstream = fetch, 
             id: "eq." + args.agendamento_id, limit: "1"
           }));
           return addAction(montarPagamento(event, args.situacao));
+        },
+
+        async propor_cliente(args) {
+          const clientSelect = "id,nome,telefone,email,endereco,bairro,cidade,observacoes,arquivado_em";
+          let current = null;
+          if (args.cliente_id) {
+            if (!idValido(args.cliente_id)) throw new ToolError("cliente_id inválido: pegue em buscar_clientes.");
+            [current] = await rest("clientes?" + new URLSearchParams({ select: clientSelect, id: "eq." + args.cliente_id, limit: "1" }));
+          }
+          // Todos os cadastros (inclusive arquivados): o banco recusa WhatsApp repetido.
+          const everyone = await restAll("clientes?select=id,nome,telefone,arquivado_em&order=id.asc", 3000);
+          return addAction(montarCliente(args, { cliente: current || null, clientes: everyone }));
+        },
+
+        async propor_arquivar_cliente(args) {
+          if (!idValido(args.cliente_id)) throw new ToolError("cliente_id inválido: pegue em buscar_clientes.");
+          const [client] = await rest("clientes?" + new URLSearchParams({ select: "id,nome,telefone,arquivado_em", id: "eq." + args.cliente_id, limit: "1" }));
+          const [appointments, quotes] = await Promise.all([
+            rest("agendamentos?" + new URLSearchParams({ select: "cliente_id,inicio_em,status,excluido_em", cliente_id: "eq." + args.cliente_id, excluido_em: "is.null", limit: "500" })),
+            rest("orcamentos?" + new URLSearchParams({ select: "cliente_id,status,excluido_em", cliente_id: "eq." + args.cliente_id, excluido_em: "is.null", status: "in.(rascunho,enviado)", limit: "200" }))
+          ]);
+          return addAction(montarArquivarCliente(client, args.arquivar !== false, { agendamentos: appointments, orcamentos: quotes }, nowDate.getTime()));
         },
 
         async metas_financeiras(args) {
