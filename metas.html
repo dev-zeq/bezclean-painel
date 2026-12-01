@@ -62,5 +62,30 @@
   <div class="actions"><button id="itExcluir" type="button" class="danger hidden">Excluir</button><button type="button" class="secondary" data-close="itemDialog">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
 </form></dialog>
 
+<dialog id="distDialog" class="metas-dialog"><form id="distForm" class="modal" novalidate>
+  <div class="modal-head"><div><p class="eyebrow">DISTRIBUIÇÃO</p><h2>Como dividir o que é recebido</h2></div><button type="button" class="close" data-close="distDialog" aria-label="Fechar">×</button></div>
+  <div class="grid">
+    <label>Despesas (%)<input id="dcPct" inputmode="decimal" placeholder="35"></label>
+    <label>Meta (%)<input id="dcMeta" disabled aria-label="Porcentagem da meta (calculada)"></label>
+    <label class="full">Começa a valer em<input id="dcInicio" type="date"></label>
+    <label class="full check-linha"><input id="dcAtiva" type="checkbox" checked> Distribuição ativa (novos recebimentos entram no fechamento)</label>
+  </div>
+  <p class="md-aviso">A porcentagem da meta é o que sobra: despesas + meta = 100%. Mudar aqui vale para os próximos fechamentos; os já feitos mantêm o que valia na hora. Recebimentos de antes da data de início não contam.</p>
+  <p id="dcErro" class="msg" role="alert"></p>
+  <div class="actions"><button type="button" class="secondary" data-close="distDialog">Cancelar</button><button id="dcSalvar" type="submit" class="primary">Salvar</button></div>
+</form></dialog>
+
+<dialog id="resDialog" class="metas-dialog"><form id="resForm" class="modal" novalidate>
+  <div class="modal-head"><div><p class="eyebrow">RESERVA DE DESPESAS</p><h2 id="rsTitulo">Ajustar reserva de despesas</h2></div><button type="button" class="close" data-close="resDialog" aria-label="Fechar">×</button></div>
+  <div class="grid">
+    <label>Tipo<select id="rsTipo"><option value="debito">Retirada (paguei uma despesa)</option><option value="credito">Depósito (separei mais)</option></select></label>
+    <label>Valor (R$)<input id="rsValor" inputmode="decimal" placeholder="0,00"></label>
+    <label>Data<input id="rsData" type="date"></label>
+    <label>Observação <small>(opcional)</small><input id="rsObs" maxlength="300" placeholder="Ex.: combustível"></label>
+  </div>
+  <p id="rsErro" class="msg" role="alert"></p>
+  <div class="actions"><button id="rsExcluir" type="button" class="danger hidden">Excluir</button><button type="button" class="secondary" data-close="resDialog">Cancelar</button><button id="rsSalvar" type="submit" class="primary">Salvar</button></div>
+</form></dialog>
+
 <div id="toast" class="toast" role="status"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/js/panel-session.js?v=20261201a"></script><script src="/assets/js/metas-core.js?v=20261201a"></script><script src="/assets/js/metas-dados.js?v=20261201a"></script><script src="/assets/js/metas-deposito.js?v=20261201a"></script><script src="/assets/js/metas.js?v=20261201a"></script><script src="/proposta-agenda/js/icons.js?v=20261201a"></script><script src="/assets/js/agenda-assistant-audio.js?v=20261201a"></script><script src="/assets/js/agenda-assistant.js?v=20261201a"></script><script src="/pwa.js?v=20261201a"></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/js/panel-session.js?v=20261201a"></script><script src="/assets/js/metas-core.js?v=20261201a"></script><script src="/assets/js/metas-distribuicao.js?v=20261201a"></script><script src="/assets/js/metas-dados.js?v=20261201a"></script><script src="/assets/js/metas-deposito.js?v=20261201a"></script><script src="/assets/js/metas-fechamento.js?v=20261201a"></script><script src="/assets/js/metas.js?v=20261201a"></script><script src="/proposta-agenda/js/icons.js?v=20261201a"></script><script src="/assets/js/agenda-assistant-audio.js?v=20261201a"></script><script src="/assets/js/agenda-assistant.js?v=20261201a"></script><script src="/pwa.js?v=20261201a"></script></body></html>

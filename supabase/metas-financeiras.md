@@ -57,3 +57,30 @@ Configuráveis por meta (07:00 meta do dia, 19:00 conferência, domingo 19:30 re
 ## Testes
 
 `node --test tests/metas-core.test.cjs tests/metas-assistente.test.mjs supabase/testes/metas-financeiras.test.mjs` (este último precisa de `npm i @electric-sql/pglite`). A prévia local (`tests/agenda-preview.mjs`) traz duas metas de teste.
+
+## Distribuição financeira automática (35% despesas / 65% meta)
+
+Em vez de depositar R$ 350 fixos por dia, a meta passa a ser alimentada pelo que a Bez Clean **recebeu**. Os percentuais são configuráveis por meta (padrão 35/65; a meta é sempre 100% − despesas).
+
+### O que o painel já tinha e o que faltava
+Havia `status_pagamento` (`pendente`/`parcial`/`pago`) nos atendimentos, mas **nenhuma data de recebimento, valor recebido por pagamento nem proteção contra contar duas vezes**; em `parcial` o painel não guarda quanto entrou. Foi criada a estrutura abaixo, sem alterar regras existentes.
+
+### Estrutura (migração `20261201200000_metas_distribuicao.sql`, reversão `metas_distribuicao_rollback.sql`)
+- **Única mudança em tabela existente:** `agendamentos.pago_em` (coluna nula) + gatilho `agendamentos_registrar_pago_em`, que grava a data quando `status_pagamento` **passa a** `pago` e limpa se deixar de ser. Roda depois do gatilho de estofados (ordem alfabética) e não altera nenhuma coluna, regra ou gatilho atual. Pagamentos de **antes** da migração ficam sem `pago_em` e nunca entram (não existe a data em que o dinheiro entrou); reeditar um atendimento já pago não recria a data.
+- Tabelas novas: `metas_financeiras_distribuicao` (percentuais, ativa, início), `..._fechamentos` (foto do que valia no dia), `..._recebimentos` (cada pagamento contabilizado; `unique(owner_id, agendamento_id)` impede contar duas vezes, sem chave estrangeira para não bloquear a exclusão de atendimentos) e `..._reserva` (reserva de despesas: crédito automático por fechamento + ajustes manuais). `metas_financeiras_movimentacoes` ganha `fechamento_id` (a transferência para a reserva da meta).
+- Funções (SECURITY INVOKER, valem o RLS): `metas_recebimentos_abertos`, `metas_fechar_dia`, `metas_confirmar_transferencia`, `metas_desfazer_fechamento`. Fechamento, recebimentos e crédito automático só mudam pelo "Desfazer" (gatilho de proteção); exclusão em cascata da meta continua funcionando.
+- O Projeto Câmera 2027 existente recebe a regra padrão na própria migração, contando a partir do início da meta.
+
+### Regras
+- **Conta como recebido:** `status_pagamento = 'pago'`, atendimento não cancelado nem excluído, valor > 0, com `pago_em`, a partir do início da distribuição, ainda não contabilizado. **Não conta:** orçamentos, agendamentos pendentes, pagamentos **parciais** (valor recebido desconhecido) e cancelados. Dia = data de `pago_em` em America/Sao_Paulo.
+- **Divisão:** despesas = total × % (arredondado ao centavo); meta = o resto (a soma sempre fecha). O fechamento guarda os percentuais da hora; mudar a configuração vale só para os próximos.
+- **Fechar o dia** soma os recebimentos novos da data, credita a reserva de despesas e, se pedido, já transfere para a meta; também dá para fechar sem transferir e confirmar depois (total ou em partes). Fechar duas vezes não conta em dobro; pagamento que chega depois do fechamento entra num novo fechamento do mesmo dia.
+- **Pendente de transferência** = destinado à meta − guardado atribuído ao dia (depósitos manuais da data + transferências dos fechamentos daquele dia). O cartão mostra também o pendente de dias anteriores e avisa dias com recebimento sem fechar.
+- **Meta média de R$ 350/dia e data de 10/03/2027 permanecem.** A compensação entre dias fracos e fortes continua no acumulado (adiantado/atrasado). A previsão dinâmica usa a média do que foi **efetivamente guardado** nos últimos 7, 15 e 30 dias (só dias que contam, dentro do prazo), projetada a partir de amanhã.
+- **Reservas separadas:** reserva da câmera = acumulado da meta; reserva de despesas = créditos dos fechamentos ± ajustes manuais. Resumo diário, semanal (seg–dom) e mensal na página Metas.
+
+### Código
+`assets/js/metas-distribuicao.js` (cálculo puro, testado), `metas-fechamento.js` (diálogo), `metas-card.js` (cartão da inicial: fechamento quando a distribuição está ativa; compacto caso contrário), `metas.js` (seção na página). O Assistente Bez ainda **não** conhece a distribuição (continua consultando o acumulado da meta).
+
+### Testes
+`node --test tests/metas-distribuicao.test.cjs supabase/testes/metas-distribuicao.test.mjs` (o segundo precisa de `npm i @electric-sql/pglite`).

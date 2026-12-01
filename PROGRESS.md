@@ -1,5 +1,11 @@
 # Progresso — Painel Bezclean
 
+## Distribuição financeira automática das metas — 01/12/2026
+
+- Verificação: o painel só tinha `status_pagamento`; **não havia data de recebimento nem controle de recebimentos**. Criada estrutura nova (4 tabelas, 4 funções) e uma coluna `agendamentos.pago_em` com gatilho; detalhes em [Metas Financeiras](supabase/metas-financeiras.md).
+- Regra: 35% despesas / 65% meta (configurável) sobre pagamentos efetivamente **pagos**, contados uma única vez; fechamento diário com transferência total ou parcial, reserva de despesas separada, resumo diário/semanal/mensal e previsão pela média real de 7/15/30 dias. Meta de R$ 350/dia e data de 10/03/2027 mantidas. Cartão de fechamento na página inicial.
+- Testes: cálculo (16), banco em Postgres local (11) e fluxo completo no navegador (prévia local). **Ainda não aplicado em produção**: a migração acrescenta uma coluna e um gatilho em `agendamentos`, então aguarda aprovação.
+
 ## Assistente Bez mexe em clientes — 01/12/2026
 
 - Duas ferramentas novas no nível **Agir**: `propor_cliente` (cadastrar ou alterar dados) e `propor_arquivar_cliente` (arquivar ou restaurar). Sempre por cartão de confirmação; o navegador grava pelos mesmos caminhos da tela Clientes. O Assistente **nunca exclui** cliente.

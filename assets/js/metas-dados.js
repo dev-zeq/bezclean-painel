@@ -30,6 +30,8 @@
 
   const mensagemErro = (erro, padrao) => {
     const texto = String(erro?.message || '');
+    // Funções do banco (fechamento, transferência…) já devolvem a frase pronta, em português.
+    if (['P0001', 'P0002', '22023'].includes(erro?.code) || (erro?.code === '42501' && /fechamento/i.test(texto))) return texto;
     if (erro?.code === '42P01' || /does not exist|schema cache/i.test(texto)) return 'As Metas Financeiras ainda não foram ativadas no banco de dados.';
     if (erro?.code === '42501' || /row-level security|permission denied/i.test(texto)) return 'Sem permissão. Saia e entre novamente.';
     if (/network|failed to fetch|load failed/i.test(texto)) return 'Sem conexão com o servidor. Tente de novo.';
@@ -47,7 +49,7 @@
     const todos = [];
     for (let pagina = 0; pagina < 20; pagina++) {
       const { data, error } = await db().from('metas_financeiras_movimentacoes')
-        .select('id,meta_id,tipo,valor,data,observacao,created_at')
+        .select('id,meta_id,tipo,valor,data,observacao,created_at,fechamento_id')
         .eq('meta_id', metaId).order('data', { ascending: false }).order('created_at', { ascending: false })
         .range(pagina * 1000, pagina * 1000 + 999);
       if (error) throw new Error(mensagemErro(error, 'Não foi possível carregar o histórico.'));
@@ -137,6 +139,74 @@
     if (error) throw new Error(mensagemErro(error, 'Não foi possível salvar o lembrete.'));
   }
 
+
+  /* ---------- Distribuição financeira (recebimentos → despesas / meta) ---------- */
+
+  // Se o recurso ainda não existe no banco (migração não aplicada), devolve null e a página segue sem ele.
+  const semRecurso = erro => erro && (erro.code === '42P01' || erro.code === 'PGRST202' || erro.code === 'PGRST205' || /does not exist|schema cache|Could not find/i.test(String(erro.message)));
+
+  async function carregarDistribuicao(metaId) {
+    const cli = db();
+    const [cfg, fech, res] = await Promise.all([
+      cli.from('metas_financeiras_distribuicao').select('*').eq('meta_id', metaId).maybeSingle(),
+      cli.from('metas_financeiras_fechamentos').select('*').eq('meta_id', metaId).order('data', { ascending: false }).order('created_at', { ascending: false }).limit(500),
+      cli.from('metas_financeiras_reserva').select('*').eq('meta_id', metaId).order('data', { ascending: false }).order('created_at', { ascending: false }).limit(1000)
+    ]);
+    for (const r of [cfg, fech, res]) {
+      if (semRecurso(r.error)) return null;
+      if (r.error) throw new Error(mensagemErro(r.error, 'Não foi possível carregar a distribuição.'));
+    }
+    if (!cfg.data) return { config: null, fechamentos: [], reserva: [], abertos: [] };
+    let abertos = [];
+    if (cfg.data.ativa) {
+      const r = await cli.rpc('metas_recebimentos_abertos', { p_meta_id: metaId });
+      if (r.error) throw new Error(mensagemErro(r.error, 'Não foi possível consultar os recebimentos.'));
+      abertos = (r.data || []).map(a => ({ ...a, valor: Number(a.valor) }));
+    }
+    return { config: cfg.data, fechamentos: fech.data || [], reserva: res.data || [], abertos };
+  }
+
+  async function salvarDistribuicao(metaId, campos) {
+    const { error } = await db().from('metas_financeiras_distribuicao')
+      .upsert({ meta_id: metaId, ...campos }, { onConflict: 'meta_id' });
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível salvar a distribuição.'));
+  }
+
+  async function chamarFuncao(nome, args, padrao) {
+    const { data, error } = await db().rpc(nome, args);
+    if (error) throw Object.assign(new Error(mensagemErro(error, padrao)), { codigo: error.code });
+    return data;
+  }
+  const fecharDia = (metaId, data, transferir, chave) =>
+    chamarFuncao('metas_fechar_dia', { p_meta_id: metaId, p_data: data, p_transferir: !!transferir, p_chave: chave || null }, 'Não foi possível fechar o dia.');
+  const confirmarTransferencia = (fechamentoId, valor, chave) =>
+    chamarFuncao('metas_confirmar_transferencia', { p_fechamento_id: fechamentoId, p_valor: valor ?? null, p_chave: chave || null }, 'Não foi possível confirmar a transferência.');
+  const desfazerFechamento = fechamentoId =>
+    chamarFuncao('metas_desfazer_fechamento', { p_fechamento_id: fechamentoId }, 'Não foi possível desfazer o fechamento.');
+
+  async function carregarRecebimentos(fechamentoId) {
+    const { data, error } = await db().from('metas_financeiras_recebimentos').select('valor,dia,descricao,nome').eq('fechamento_id', fechamentoId).order('recebido_em');
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível carregar os recebimentos.'));
+    return data || [];
+  }
+
+  async function registrarReserva({ meta_id, tipo, valor, data, observacao, chave }) {
+    const { error } = await db().from('metas_financeiras_reserva').insert({
+      meta_id, tipo, origem: 'manual', valor, data, observacao: observacao || null, chave_idempotencia: chave || novoId()
+    });
+    if (error && error.code !== UNICO) throw new Error(mensagemErro(error, 'Não foi possível registrar o ajuste.'));
+  }
+  async function atualizarReserva(id, campos) {
+    const { data, error } = await db().from('metas_financeiras_reserva').update(campos).eq('id', id).select('id').maybeSingle();
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível salvar o ajuste.'));
+    if (!data) throw new Error('Registro não encontrado. Atualize a página.');
+  }
+  async function excluirReserva(id) {
+    const { data, error } = await db().from('metas_financeiras_reserva').delete().eq('id', id).select('id');
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível excluir o ajuste.'));
+    if (!data?.length) throw new Error('Registro não encontrado. Atualize a página.');
+  }
+
   /* ---------- Celebração (25 / 50 / 75 / 100%) ---------- */
 
   const chaveMarcos = id => 'bez-metas-marcos-' + id;
@@ -192,6 +262,8 @@
     novoId, privacidade, dinheiro, mensagemErro,
     carregarMetas, carregarMovimentos, carregarItens, carregarLembretes,
     registrar, atualizarMovimento, excluirMovimento, criarMeta, atualizarMeta, salvarItem, excluirItem, salvarLembrete,
+    carregarDistribuicao, salvarDistribuicao, fecharDia, confirmarTransferencia, desfazerFechamento, carregarRecebimentos,
+    registrarReserva, atualizarReserva, excluirReserva,
     marcosParaComemorar, comemorar, lembretesVistos, marcarLembreteVisto, permissaoNotificacao, pedirNotificacao, notificar
   };
 })();

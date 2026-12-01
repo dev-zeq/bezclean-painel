@@ -14,6 +14,8 @@ const APP_SHELL = [
   asset("/metas.html"),
   asset("/assets/css/metas.css"),
   asset("/assets/js/metas-core.js"),
+  asset("/assets/js/metas-distribuicao.js"),
+  asset("/assets/js/metas-fechamento.js"),
   asset("/assets/js/metas-dados.js"),
   asset("/assets/js/metas-deposito.js"),
   asset("/assets/js/metas.js"),

@@ -46,6 +46,23 @@ const metasSeed = {
   metas_financeiras_lembretes: [...lembretesPadrao(metaCamera.id), ...lembretesPadrao(metaViagem.id)]
 };
 
+const pago = (valor, daysAgo, extra = {}) => ({
+  id: randomUUID(), tipo: "faxina", status: "concluido", status_pagamento: "pago", valor, cliente_id: client.id,
+  inicio_em: slotAt(daysAgo, "09:00"), fim_em: slotAt(daysAgo, "10:00"), descricao_servico: "Serviço pago de teste",
+  pago_em: slotAt(daysAgo, "11:00"), excluido_em: null, ...extra
+});
+function slotAt(daysAgo, time) { return new Date(shift(-daysAgo) + "T" + time + ":00-03:00").toISOString(); }
+const distSeed = {
+  metas_financeiras_distribuicao: [{ id: randomUUID(), owner_id: owner, meta_id: metaCamera.id, ativa: true, pct_despesas: 35, pct_meta: 65, inicio: shift(-3), created_at: "2026-11-30T12:00:00Z", updated_at: "2026-11-30T12:00:00Z" }],
+  metas_financeiras_fechamentos: [], metas_financeiras_recebimentos: [], metas_financeiras_reserva: []
+};
+const receitasSeed = [
+  pago(1000, 0), pago(400, 0, { descricao_servico: "Colchão" }),                       // hoje: contam
+  pago(600, 1, { descricao_servico: "Faxina de ontem" }),                              // ontem: dia anterior em aberto
+  pago(300, 0, { status_pagamento: "parcial", pago_em: null, descricao_servico: "Parcial" }),   // não conta
+  pago(250, 0, { status_pagamento: "pendente", pago_em: null, status: "agendado" }),   // não conta
+  pago(90, 0, { status: "cancelado" })                                                 // não conta
+];
 const records = {
   agendamentos: [
     created("atendimento-teste", today, "09:00", "10:30"),
@@ -67,8 +84,9 @@ const records = {
   orcamento_itens: [{ id: "item-orcamento-teste", orcamento_id: "6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b", catalogo_preco_id: "servico-teste", nome: "Sofá de teste", quantidade: 1, valor_unitario: 120, valor_total: 120, valor_original: null }, { id: "item-orcamento-teste-2", orcamento_id: "6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b", catalogo_preco_id: "cadeira-teste", nome: "Cadeira", quantidade: 2, valor_unitario: 30, valor_total: 60, valor_original: null }],
   modelos_mensagem: [], campanhas: [], campanha_clientes: [], campanha_contatos: [],
   promocao_precos: [], catalogo_regras: [],
-  ...metasSeed
+  ...metasSeed, ...distSeed
 };
+records.agendamentos.push(...receitasSeed);
 
 const to64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 const user = { id: owner, aud: "authenticated", role: "authenticated", email: "teste@example.test", app_metadata: {}, user_metadata: {} };
@@ -206,6 +224,62 @@ const reserved = createAssistantHandler(
   }
 );
 
+
+// Simulação das funções SQL da distribuição (a versão real está na migração e é testada em Postgres local).
+const erroSql = (code, message) => Response.json({ code, message }, { status: 400 });
+const diaSP = iso => dateKey(new Date(iso));
+function abertosDaMeta(metaId) {
+  const cfg = records.metas_financeiras_distribuicao.find(d => d.meta_id === metaId && d.ativa);
+  if (!cfg) return [];
+  const usados = new Set(records.metas_financeiras_recebimentos.map(r => r.agendamento_id));
+  return records.agendamentos
+    .filter(a => a.status_pagamento === "pago" && a.status !== "cancelado" && !a.excluido_em && a.valor > 0 && a.pago_em && !usados.has(a.id) && diaSP(a.pago_em) >= cfg.inicio)
+    .map(a => ({ agendamento_id: a.id, valor: a.valor, recebido_em: a.pago_em, dia: diaSP(a.pago_em), descricao: a.descricao_servico, nome: records.clientes.find(c => c.id === a.cliente_id)?.nome || null, tipo: a.tipo }))
+    .sort((x, y) => x.recebido_em.localeCompare(y.recebido_em));
+}
+const cent = n => Math.round(Number(n) * 100) / 100;
+function metasRpc(nome, a) {
+  const hoje = dateKey(new Date());
+  if (nome === "metas_recebimentos_abertos") return Response.json(abertosDaMeta(a.p_meta_id));
+  if (nome === "metas_fechar_dia") {
+    const cfg = records.metas_financeiras_distribuicao.find(d => d.meta_id === a.p_meta_id && d.ativa);
+    if (!cfg) return erroSql("P0001", "A distribuição automática não está ativa nesta meta.");
+    if (a.p_data > hoje) return erroSql("22023", "Não dá para fechar um dia futuro.");
+    const lista = abertosDaMeta(a.p_meta_id).filter(x => x.dia === a.p_data);
+    if (!lista.length) return erroSql("P0002", "Nenhum recebimento novo para fechar neste dia.");
+    const total = cent(lista.reduce((s, x) => s + x.valor, 0)), desp = cent(Math.round(total * cfg.pct_despesas) / 100), cam = cent(total - desp);
+    const f = { id: randomUUID(), owner_id: owner, meta_id: a.p_meta_id, data: a.p_data, total_recebido: total, pct_despesas: cfg.pct_despesas, pct_meta: cfg.pct_meta, valor_despesas: desp, valor_meta: cam, qtd_recebimentos: lista.length, created_at: new Date().toISOString() };
+    records.metas_financeiras_fechamentos.push(f);
+    lista.forEach(x => records.metas_financeiras_recebimentos.push({ id: randomUUID(), owner_id: owner, fechamento_id: f.id, agendamento_id: x.agendamento_id, valor: x.valor, recebido_em: x.recebido_em, dia: x.dia, descricao: x.descricao, nome: x.nome }));
+    if (desp > 0) records.metas_financeiras_reserva.push({ id: randomUUID(), owner_id: owner, meta_id: a.p_meta_id, tipo: "credito", origem: "fechamento", valor: desp, data: a.p_data, observacao: "Fechamento", fechamento_id: f.id, created_at: new Date().toISOString() });
+    let transferido = 0;
+    if (a.p_transferir && cam > 0) { records.metas_financeiras_movimentacoes.push({ id: randomUUID(), owner_id: owner, meta_id: a.p_meta_id, tipo: "deposito", valor: cam, data: hoje, observacao: "Fechamento", chave_idempotencia: a.p_chave, fechamento_id: f.id, created_at: new Date().toISOString() }); transferido = cam; }
+    return Response.json({ fechamento_id: f.id, total, despesas: desp, meta: cam, transferido, recebimentos: lista.length });
+  }
+  if (nome === "metas_confirmar_transferencia") {
+    const f = records.metas_financeiras_fechamentos.find(x => x.id === a.p_fechamento_id);
+    if (!f) return erroSql("P0002", "Fechamento não encontrado.");
+    const ja = records.metas_financeiras_movimentacoes.filter(m => m.fechamento_id === f.id).reduce((s, m) => s + (m.tipo === "deposito" ? m.valor : -m.valor), 0);
+    const pend = cent(f.valor_meta - ja);
+    if (pend <= 0) return erroSql("22023", "A transferência deste fechamento já foi confirmada.");
+    const v = a.p_valor == null ? pend : cent(a.p_valor);
+    if (v <= 0 || v > pend) return erroSql("22023", "Informe um valor entre R$ 0,01 e o pendente deste fechamento.");
+    if (a.p_chave && records.metas_financeiras_movimentacoes.some(m => m.chave_idempotencia === a.p_chave)) return erroSql("23505", "duplicate key value violates unique constraint");
+    records.metas_financeiras_movimentacoes.push({ id: randomUUID(), owner_id: owner, meta_id: f.meta_id, tipo: "deposito", valor: v, data: hoje, observacao: "Fechamento", chave_idempotencia: a.p_chave, fechamento_id: f.id, created_at: new Date().toISOString() });
+    return Response.json({ fechamento_id: f.id, transferido: v, pendente: cent(pend - v) });
+  }
+  if (nome === "metas_desfazer_fechamento") {
+    const id = a.p_fechamento_id;
+    if (!records.metas_financeiras_fechamentos.some(x => x.id === id)) return erroSql("P0002", "Fechamento não encontrado.");
+    if (records.metas_financeiras_movimentacoes.some(m => m.fechamento_id === id)) return erroSql("22023", "Este fechamento tem transferência registrada. Exclua o depósito dele no histórico e tente de novo.");
+    records.metas_financeiras_reserva = records.metas_financeiras_reserva.filter(r => r.fechamento_id !== id);
+    records.metas_financeiras_recebimentos = records.metas_financeiras_recebimentos.filter(r => r.fechamento_id !== id);
+    records.metas_financeiras_fechamentos = records.metas_financeiras_fechamentos.filter(x => x.id !== id);
+    return new Response(null, { status: 204 });
+  }
+  return new Response(null, { status: 404 });
+}
+
 async function api(request, url) {
   const path = url.pathname;
   if (path === "/functions/v1/assistente-bez") return reserved(request);
@@ -264,11 +338,17 @@ async function api(request, url) {
     (p_itens || []).forEach((item, ordem) => records.metas_financeiras_itens.push({ id: randomUUID(), owner_id: owner, meta_id: id, preco_estimado: 0, preco_efetivo: null, link: null, status: "pendente", ordem, ...item }));
     return Response.json(id);
   }
+  if (path.startsWith("/rest/v1/rpc/metas_")) return metasRpc(path.split("/").pop(), await request.json());
   const table = path.split("/").pop();
   if (!Object.hasOwn(records, table)) return new Response(null, { status: 404 });
   let rows = records[table].filter(row => matches(row, url.searchParams));
   if (request.method === "POST") {
     const payload = await request.json();
+    const conflito = url.searchParams.get("on_conflict");
+    if (conflito) {   // upsert (distribuição por meta)
+      const igual = records[table].find(old => String(old[conflito]) === String([payload].flat()[0][conflito]));
+      if (igual) { Object.assign(igual, [payload].flat()[0]); return new Response(null, { status: 204 }); }
+    }
     rows = [payload].flat().map(row => ({ id: randomUUID(), owner_id: owner, created_at: new Date().toISOString(), ...row }));
     if (table === "metas_financeiras_movimentacoes" && rows.some(row => row.chave_idempotencia && records[table].some(old => old.chave_idempotencia === row.chave_idempotencia))) {
       return Response.json({ code: "23505", message: "duplicate key value violates unique constraint \"metas_mov_chave_unica\"" }, { status: 409 });
