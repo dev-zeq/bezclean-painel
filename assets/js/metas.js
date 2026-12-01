@@ -1,7 +1,7 @@
 // Metas Financeiras — controlador da página completa.
 (function () {
   'use strict';
-  const C = window.MetasCore, D = window.MetasDados, db = panelSupabase;
+  const C = window.MetasCore, X = window.MetasDistribuicao, D = window.MetasDados, db = panelSupabase;
   const $ = id => document.getElementById(id);
   const esc = v => { const n = document.createElement('i'); n.textContent = v == null ? '' : String(v); return n.innerHTML; };
   const dinheiro = D.dinheiro;
@@ -13,7 +13,7 @@
 
   const st = {
     metas: [], metaId: null, movs: [], itens: [], lembretes: [], mes: C.hoje().slice(0, 7), diaSel: C.hoje(),
-    mostrarArquivadas: false, carregando: false, editandoMeta: null, editandoMov: null, editandoItem: null
+    mostrarArquivadas: false, dist: null, periodoResumo: 'dia', carregando: false, editandoMeta: null, editandoMov: null, editandoItem: null
   };
   const meta = () => st.metas.find(m => m.id === st.metaId) || null;
 
@@ -30,10 +30,13 @@
 
   async function carregarMeta() {
     const m = meta();
-    if (!m) { st.movs = []; st.itens = []; st.lembretes = []; return; }
-    const [movs, itens, lembretes] = await Promise.all([D.carregarMovimentos(m.id), D.carregarItens(m.id), D.carregarLembretes(m.id)]);
+    if (!m) { st.movs = []; st.itens = []; st.lembretes = []; st.dist = null; return; }
+    // A distribuição é opcional: se faltar no banco ou falhar, o resto da página continua funcionando.
+    const [movs, itens, lembretes, dist] = await Promise.all([
+      D.carregarMovimentos(m.id), D.carregarItens(m.id), D.carregarLembretes(m.id), D.carregarDistribuicao(m.id).catch(() => null)
+    ]);
     if (m.id !== st.metaId) return;
-    st.movs = movs; st.itens = itens; st.lembretes = lembretes;
+    st.movs = movs; st.itens = itens; st.lembretes = lembretes; st.dist = dist;
   }
 
   async function atualizar(aposSalvar) {
@@ -165,6 +168,7 @@
         '<div class="metas-cta" style="margin-top:10px">' + gerir + '</div>' +
       '</section>' +
       '<section class="metas-stats" aria-label="Indicadores">' + info + '</section>' +
+      '<div id="metasDistribuicao"></div>' +
       '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Planejado × realizado</h3></div><div id="metasGrafico" class="metas-grafico"></div>' +
         '<p id="metasLeitura" class="metas-leitura" aria-live="polite"></p>' +
         '<div class="metas-legenda"><span><i class="plano"></i>Planejado</span><span><i></i>Realizado</span></div></section>' +
@@ -184,6 +188,7 @@
     $('itemNovo').onclick = () => abrirItem(null);
     $('metasConteudo').querySelectorAll('[data-mes]').forEach(b => b.onclick = () => { st.mes = C.somarMeses(st.mes, Number(b.dataset.mes)); st.diaSel = null; renderCalendario(); });
 
+    renderDistribuicao();
     renderGrafico();
     renderCalendario();
     renderHistorico();
@@ -227,6 +232,215 @@
     }
     if (acao === 'restaurar') return mudar('ativa', 'Meta restaurada.');
   }
+
+
+  /* ---------- Distribuição financeira: recebido → despesas / meta ---------- */
+
+  const cfgAtual = () => st.dist?.config || null;
+
+  function celulaDist(rotulo, valor, extra = '', classe = '') {
+    return '<div class="dist-cel ' + classe + '"><span>' + rotulo + '</span><b>' + valor + '</b>' + (extra ? '<small>' + extra + '</small>' : '') + '</div>';
+  }
+
+  function renderDistribuicao() {
+    const caixa = $('metasDistribuicao'); if (!caixa) return;
+    const m = meta();
+    if (!st.dist || m.status === 'arquivada') { caixa.innerHTML = ''; return; }   // recurso ainda não existe no banco
+    const cfg = cfgAtual();
+    if (!cfg) {
+      caixa.innerHTML = '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Distribuição automática</h3></div>' +
+        '<p class="metas-vazio">Use o que a Bez Clean <b>recebe</b> a cada dia: parte vai para as despesas e parte para esta meta. Só entram pagamentos marcados como pagos.</p>' +
+        '<div class="metas-cta"><button type="button" id="distAtivar" class="primary">Ativar distribuição (35% despesas / 65% meta)</button></div></section>';
+      $('distAtivar').onclick = () => abrirConfigDist();
+      return;
+    }
+    const hoje = C.hoje(), p = X.configOuPadrao(cfg);
+    const r = C.resumo(m, st.movs), din = D.dinheiro;
+    const d = X.resumoDia(cfg, st.dist.fechamentos, st.dist.abertos, st.movs, hoje);
+    const pendAnt = X.pendenteAnterior(cfg, st.dist.fechamentos, st.dist.abertos, st.movs, hoje);
+    const saldoDesp = X.saldoDespesas(st.dist.reserva);
+    const anteriores = X.diasEmAberto(st.dist.abertos, hoje);
+    const per = X.periodos(hoje)[st.periodoResumo];
+    const rp = X.resumoPeriodo(cfg, st.dist.fechamentos, st.dist.abertos, st.movs, per[0], per[1]);
+    const previs = X.previsoes(m, st.movs, hoje);
+    const nomeCurto = m.nome.replace(/^Projeto\s+/i, '');
+    const rotPeriodo = { dia: 'Hoje', semana: 'Semana', mes: 'Mês' };
+
+    const previsLinhas = previs.map(x => {
+      const txt = x.concluida ? 'Meta atingida 🎉' : x.previsao ? C.mostrarData(x.previsao) : (x.media > 0 ? 'após o prazo' : 'sem média');
+      const sit = x.concluida || !x.previsao ? '' : (x.atraso > 0 ? '<small class="ruim">+' + x.atraso + ' dia(s) após o prazo</small>' : '<small class="bom">dentro do prazo</small>');
+      return '<div class="dist-prev"><span>Últimos ' + x.janela + ' dias</span><b>' + txt + '</b><small>média ' + din(x.media) + '/dia' + (x.diasUsados < x.janela ? ' · só ' + x.diasUsados + ' dia(s) de histórico' : '') + '</small>' + sit + '</div>';
+    }).join('');
+
+    const fech = st.dist.fechamentos.slice(0, 12).map(f => {
+      const pend = X.pendenteDoFechamento(f, st.movs), dia = X.resumoDia(cfg, st.dist.fechamentos, [], st.movs, f.data);
+      const aberto = pend > 0 && dia.pendente > 0;
+      return '<li class="metas-linha"><div><strong>' + C.mostrarData(f.data) + ' · ' + din(C.centavos(f.total_recebido)) + '</strong>' +
+        '<small>Despesas ' + Number(f.pct_despesas) + '%: ' + din(C.centavos(f.valor_despesas)) + ' · Meta ' + Number(f.pct_meta) + '%: ' + din(C.centavos(f.valor_meta)) + ' · ' + f.qtd_recebimentos + ' recebimento(s)</small>' +
+        '<small>' + (aberto ? '<span class="ruim">Falta transferir ' + din(Math.min(pend, dia.pendente)) + '</span>' : '<span class="bom">Transferido</span>') + '</small></div>' +
+        (aberto ? '<button type="button" class="primary metas-mini" data-transf="' + f.data + '">Transferir</button>' : '') +
+        '<button type="button" class="secondary metas-mini" data-ver="' + f.id + '">Detalhes</button>' +
+        '<button type="button" class="secondary metas-mini" data-desfaz="' + f.id + '" aria-label="Desfazer fechamento de ' + C.mostrarData(f.data) + '">Desfazer</button></li>';
+    }).join('');
+
+    const resv = st.dist.reserva.slice(0, 8).map(x => {
+      const cred = x.tipo === 'credito';
+      return '<li class="metas-linha"><div><strong>' + (x.origem === 'fechamento' ? 'Fechamento' : (cred ? 'Depósito manual' : 'Despesa paga')) + ' · ' + C.mostrarData(x.data) + '</strong>' + (x.observacao ? '<small>' + esc(x.observacao) + '</small>' : '') + '</div>' +
+        '<span class="metas-valor' + (cred ? '' : ' neg') + '">' + (cred ? '+' : '−') + din(C.centavos(x.valor)) + '</span>' +
+        (x.origem === 'manual' ? '<button type="button" class="secondary metas-mini" data-res-edit="' + x.id + '">Editar</button>' : '') + '</li>';
+    }).join('');
+
+    caixa.innerHTML =
+      '<section class="metas-bloco dist-bloco" aria-label="Fechamento financeiro">' +
+        '<div class="metas-bloco-top"><h3>Fechamento financeiro de hoje</h3><button type="button" class="secondary metas-mini" id="distConfig">Configurar ' + p.pct_despesas + '% / ' + p.pct_meta + '%</button></div>' +
+        (cfg.ativa ? '' : '<p class="metas-aviso">A distribuição está desativada: novos recebimentos não são contabilizados.</p>') +
+        '<div class="dist-grade">' +
+          celulaDist('Recebido hoje', din(d.recebido), d.qtdAbertos ? d.qtdAbertos + ' ainda sem fechar' : (d.fechado ? 'dia fechado ✓' : 'nenhum recebimento')) +
+          celulaDist('Despesas (' + p.pct_despesas + '%)', din(d.despesas)) +
+          celulaDist(esc(nomeCurto) + ' (' + p.pct_meta + '%)', din(d.meta)) +
+          celulaDist('Guardado hoje', din(d.guardado)) +
+          celulaDist('Pendente de transferência', din(d.pendente), pendAnt > 0 ? '+ ' + din(pendAnt) + ' de dias anteriores' : '', d.pendente > 0 || pendAnt > 0 ? 'atencao' : '') +
+          celulaDist('Meta de ' + din(r.valorTotal), din(r.acumulado), Math.floor(r.percentual) + '% concluído') +
+        '</div>' +
+        '<div class="metas-cta"><button type="button" id="distFechar" class="primary metas-guardar"' + (cfg.ativa ? '' : ' disabled') + '>Realizar fechamento do dia</button></div>' +
+        (anteriores.length ? '<p class="metas-aviso atencao-txt">' + anteriores.length + ' dia(s) anterior(es) com recebimento sem fechar: ' + anteriores.slice(0, 5).map(x => '<button type="button" class="linkbtn" data-dia-ab="' + x.dia + '">' + C.mostrarCurta(x.dia) + ' (' + din(x.total) + ')</button>').join(' ') + '</p>' : '') +
+        '<p class="metas-aviso">Só pagamentos <b>marcados como pagos</b> contam; orçamentos, agendamentos pendentes e pagamentos parciais ficam de fora. Cada pagamento é contado uma única vez.</p>' +
+      '</section>' +
+
+      '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Reservas</h3><button type="button" class="secondary metas-mini" id="resAjuste">Ajustar despesas</button></div>' +
+        '<div class="dist-grade dist-duas">' +
+          celulaDist('Reserva da ' + esc(nomeCurto), din(r.acumulado), 'acumulado da meta · ' + Math.floor(r.percentual) + '%') +
+          celulaDist('Reserva de despesas', din(saldoDesp), 'fechamentos + ajustes manuais') +
+        '</div>' + (resv ? '<ul class="metas-lista" style="margin-top:8px">' + resv + '</ul>' : '') + '</section>' +
+
+      '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Resumo financeiro</h3><div class="metas-tabs dist-abas" role="group" aria-label="Período">' +
+        Object.keys(rotPeriodo).map(k => '<button type="button" data-per="' + k + '" aria-pressed="' + (k === st.periodoResumo) + '">' + rotPeriodo[k] + '</button>').join('') + '</div></div>' +
+        '<div class="dist-grade">' +
+          celulaDist('Recebido', din(rp.recebido), rp.naoFechado ? din(rp.naoFechado) + ' ainda sem fechar' : '') +
+          celulaDist('Despesas', din(rp.despesas)) + celulaDist('Meta', din(rp.meta)) +
+          celulaDist('Guardado', din(rp.guardado)) + celulaDist('Pendente', din(rp.pendente), '', rp.pendente > 0 ? 'atencao' : '') +
+          celulaDist('Dias com recebimento', String(rp.diasComRecebimento), C.mostrarCurta(per[0]) + (per[0] === per[1] ? '' : ' a ' + C.mostrarCurta(per[1]))) +
+        '</div></section>' +
+
+      '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Previsão de conclusão</h3></div>' +
+        '<div class="dist-prev dist-plano"><span>Data planejada</span><b>' + C.mostrarData(m.data_fim) + '</b><small>mantida · meta média de ' + din(C.centavos(m.meta_diaria)) + '/dia, compensando dias fracos com dias fortes</small></div>' +
+        '<div class="dist-prevs">' + previsLinhas + '</div>' +
+        '<p class="metas-aviso">Baseada na média do que foi <b>efetivamente guardado</b> nos últimos 7, 15 e 30 dias, a partir de amanhã.</p></section>' +
+
+      '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Fechamentos</h3></div>' +
+        (fech ? '<ul class="metas-lista">' + fech + '</ul>' : '<p class="metas-vazio">Nenhum fechamento ainda. Quando houver pagamentos recebidos, toque em “Realizar fechamento do dia”.</p>') + '</section>';
+
+    $('distConfig').onclick = () => abrirConfigDist();
+    $('distFechar').onclick = () => abrirFechamento(null);
+    $('resAjuste').onclick = () => abrirReserva(null);
+    caixa.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { st.periodoResumo = b.dataset.per; renderDistribuicao(); });
+    caixa.querySelectorAll('[data-dia-ab]').forEach(b => b.onclick = () => abrirFechamento(b.dataset.diaAb));
+    caixa.querySelectorAll('[data-res-edit]').forEach(b => b.onclick = () => abrirReserva(st.dist.reserva.find(x => x.id === b.dataset.resEdit)));
+    caixa.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verFechamento(b.dataset.ver));
+    caixa.querySelectorAll('[data-desfaz]').forEach(b => b.onclick = () => desfazerFechamento(b.dataset.desfaz));
+    caixa.querySelectorAll('[data-transf]').forEach(b => b.onclick = () => transferirDia(b.dataset.transf));
+  }
+
+  function abrirFechamento(dia) {
+    window.MetasFechamento.abrir({
+      meta: meta(), config: cfgAtual(), fechamentos: st.dist.fechamentos, abertos: st.dist.abertos, movs: st.movs, dia,
+      aoConcluir: async mensagem => { await atualizar(true); toast(mensagem); }
+    });
+  }
+
+  async function transferirDia(dia) {
+    try {
+      const feito = await window.MetasFechamento.transferirPendenteDoDia({ config: cfgAtual(), fechamentos: st.dist.fechamentos, movs: st.movs }, dia);
+      toast('Transferência registrada: ' + C.moeda(C.reais(feito)) + '.');
+      await atualizar(true);
+    } catch (e) { toast(e.message); }
+  }
+
+  async function desfazerFechamento(id) {
+    const f = st.dist.fechamentos.find(x => x.id === id); if (!f) return;
+    const ok = await Manage.confirm({
+      title: 'Desfazer este fechamento?',
+      message: 'O fechamento de ' + C.mostrarData(f.data) + ' (' + C.moeda(Number(f.total_recebido)) + ') será desfeito: os recebimentos voltam para a fila e o crédito de despesas é removido. Se houve transferência para a meta, exclua primeiro o depósito no histórico.',
+      confirmLabel: 'Desfazer', danger: true
+    });
+    if (!ok) return;
+    try { await D.desfazerFechamento(id); toast('Fechamento desfeito.'); await atualizar(); } catch (e) { toast(e.message); }
+  }
+
+  async function verFechamento(id) {
+    const f = st.dist.fechamentos.find(x => x.id === id); if (!f) return;
+    try {
+      const itens = await D.carregarRecebimentos(id);
+      const din = D.dinheiro;
+      await Manage.confirm({
+        title: 'Fechamento de ' + C.mostrarData(f.data),
+        message: itens.map(i => (i.nome || 'Cliente') + (i.descricao ? ' · ' + i.descricao : '') + ' — ' + din(C.centavos(i.valor))).join('\n') +
+          '\n\nTotal ' + din(C.centavos(f.total_recebido)) + ' · despesas ' + din(C.centavos(f.valor_despesas)) + ' · meta ' + din(C.centavos(f.valor_meta)),
+        confirmLabel: 'Fechar'
+      });
+    } catch (e) { toast(e.message); }
+  }
+
+  /* --- Configuração dos percentuais --- */
+
+  function abrirConfigDist() {
+    const cfg = cfgAtual(), p = X.configOuPadrao(cfg), m = meta();
+    $('dcPct').value = String(p.pct_despesas).replace('.', ',');
+    $('dcInicio').value = cfg?.inicio || m.data_inicio;
+    $('dcAtiva').checked = cfg ? !!cfg.ativa : true;
+    $('dcErro').textContent = '';
+    atualizarDcMeta();
+    $('distDialog').showModal();
+  }
+  function atualizarDcMeta() {
+    const v = X.validarConfig({ pct_despesas: $('dcPct').value, inicio: $('dcInicio').value || C.hoje() });
+    $('dcMeta').value = Number.isFinite(v.pct_meta) ? String(v.pct_meta).replace('.', ',') + '%' : '—';
+  }
+  $('dcPct').addEventListener('input', atualizarDcMeta);
+  $('distForm').onsubmit = async e => {
+    e.preventDefault();
+    const v = X.validarConfig({ pct_despesas: $('dcPct').value, inicio: $('dcInicio').value });
+    if (v.erros.length) { $('dcErro').textContent = v.erros[0]; return; }
+    $('dcSalvar').disabled = true;
+    try {
+      await D.salvarDistribuicao(st.metaId, { pct_despesas: v.pct_despesas, pct_meta: v.pct_meta, inicio: v.inicio, ativa: $('dcAtiva').checked });
+      $('distDialog').close(); toast('Distribuição salva.'); await atualizar();
+    } catch (err) { $('dcErro').textContent = err.message; } finally { $('dcSalvar').disabled = false; }
+  };
+
+  /* --- Ajuste manual da reserva de despesas --- */
+
+  function abrirReserva(item) {
+    st.editandoReserva = item;
+    $('rsTitulo').textContent = item ? 'Editar ajuste' : 'Ajustar reserva de despesas';
+    $('rsTipo').value = item?.tipo || 'debito';
+    $('rsValor').value = item ? String(item.valor).replace('.', ',') : '';
+    $('rsData').value = item?.data || C.hoje(); $('rsData').max = C.hoje();
+    $('rsObs').value = item?.observacao || '';
+    $('rsErro').textContent = '';
+    mostrar($('rsExcluir'), !!item);
+    st.chaveReserva = D.novoId();
+    $('resDialog').showModal();
+  }
+  $('resForm').onsubmit = async e => {
+    e.preventDefault();
+    const valor = C.lerValor($('rsValor').value);
+    if (!(valor > 0)) { $('rsErro').textContent = 'Informe um valor maior que zero.'; return; }
+    if (!C.dataValida($('rsData').value) || $('rsData').value > C.hoje()) { $('rsErro').textContent = 'Escolha uma data válida (hoje ou antes).'; return; }
+    $('rsSalvar').disabled = true;
+    try {
+      const campos = { tipo: $('rsTipo').value, valor, data: $('rsData').value, observacao: $('rsObs').value.trim().slice(0, 300) || null };
+      if (st.editandoReserva) await D.atualizarReserva(st.editandoReserva.id, campos);
+      else await D.registrarReserva({ meta_id: st.metaId, ...campos, chave: st.chaveReserva });
+      $('resDialog').close(); toast('Ajuste salvo.'); await atualizar();
+    } catch (err) { $('rsErro').textContent = err.message; } finally { $('rsSalvar').disabled = false; }
+  };
+  $('rsExcluir').onclick = async () => {
+    const x = st.editandoReserva; if (!x) return;
+    const ok = await Manage.confirm({ title: 'Excluir este ajuste?', message: C.moeda(Number(x.valor)) + ' em ' + C.mostrarData(x.data), confirmLabel: 'Excluir', danger: true });
+    if (!ok) return;
+    try { await D.excluirReserva(x.id); $('resDialog').close(); toast('Ajuste excluído.'); await atualizar(); } catch (err) { $('rsErro').textContent = err.message; }
+  };
 
   /* ---------- Gráfico ---------- */
 

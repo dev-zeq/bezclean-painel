@@ -219,3 +219,56 @@
 
 .metas-actions { flex: none; }
 @media (max-width: 520px) { .metas-page .heading { align-items: flex-start; } .metas-actions { width: 100%; } .metas-actions .primary { flex: 1; min-height: 44px; } }
+
+/* Distribuição financeira e fechamento do dia */
+.dist-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 760px) { .dist-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dist-duas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dist-cel { padding: 11px 12px; background: var(--mt-soft); border-radius: 12px; min-width: 0; }
+.dist-cel span { display: block; color: var(--mt-muted); font-size: .76rem; }
+.dist-cel b { display: block; margin-top: 4px; font-size: 1.05rem; overflow-wrap: anywhere; }
+.dist-cel small { display: block; margin-top: 2px; color: var(--mt-muted); font-size: .72rem; }
+.dist-cel.atencao { background: var(--mt-warn-bg); }
+.dist-cel.atencao span, .dist-cel.atencao small { color: var(--mt-warn-fg); }
+.dist-cel.atencao b { color: var(--mt-warn-fg); }
+.atencao-txt { color: var(--mt-warn-fg); font-weight: 700; }
+.metas-aviso .linkbtn, .atencao-txt .linkbtn { display: inline; padding: 2px 8px; margin: 0 2px; color: var(--mt-blue); font: inherit; font-weight: 750; background: var(--mt-soft); border: 1px solid var(--mt-border); border-radius: 999px; }
+.dist-abas { margin: 0; padding: 0; }
+.dist-abas button { min-height: 32px; padding: 0 12px; font-size: .82rem; }
+.dist-prevs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+@media (max-width: 560px) { .dist-prevs { grid-template-columns: 1fr; } }
+.dist-prev { padding: 11px 12px; background: var(--mt-soft); border-radius: 12px; }
+.dist-prev span { display: block; color: var(--mt-muted); font-size: .76rem; }
+.dist-prev b { display: block; margin-top: 3px; font-size: 1.05rem; }
+.dist-prev small { display: block; margin-top: 2px; color: var(--mt-muted); font-size: .72rem; }
+.dist-prev small.bom, .bom { color: var(--mt-ok); }
+.dist-prev small.ruim, .ruim { color: var(--mt-danger); }
+.dist-plano { border: 1px solid var(--mt-border-strong); background: transparent; }
+.check-linha { display: flex !important; align-items: center; gap: 10px; font-weight: 700; }
+#manageConfirmText { white-space: pre-line; }
+
+/* Diálogo de fechamento */
+.mfe-lista { list-style: none; margin: 12px 0 0; padding: 0; max-height: 28vh; overflow-y: auto; border: 1px solid var(--mt-border); border-radius: 12px; }
+.mfe-lista li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--mt-border); }
+.mfe-lista li:first-child { border-top: 0; }
+.mfe-lista li span { min-width: 0; font-weight: 700; }
+.mfe-lista li small { display: block; color: var(--mt-muted); font-weight: 400; overflow-wrap: anywhere; }
+.mfe-divisao { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.mfe-divisao div { padding: 10px; text-align: center; background: var(--mt-soft); border-radius: 12px; }
+.mfe-divisao span { display: block; color: var(--mt-muted); font-size: .72rem; }
+.mfe-divisao b { display: block; margin-top: 3px; font-size: .98rem; overflow-wrap: anywhere; }
+.mfe-vazio { margin: 14px 0 0; color: var(--mt-muted); }
+@media (max-width: 420px) { .mfe-divisao { grid-template-columns: 1fr; } .mfe-divisao div { display: flex; justify-content: space-between; align-items: center; text-align: left; } .mfe-divisao b { margin: 0; } }
+
+/* Cartão de fechamento na página inicial */
+.metas-card-fech { gap: 10px; }
+.fech-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 560px) { .fech-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fech-grade div { padding: 8px 10px; background: var(--mt-soft); border-radius: 10px; min-width: 0; }
+.fech-grade span { display: block; color: var(--mt-muted); font-size: .7rem; line-height: 1.25; }
+.fech-grade b { display: block; margin-top: 2px; font-size: .95rem; overflow-wrap: anywhere; }
+.fech-grade .atencao { background: var(--mt-warn-bg); }
+.fech-grade .atencao span, .fech-grade .atencao b { color: var(--mt-warn-fg); }
+.fech-principal { flex: 1 1 200px; min-height: 44px; font-weight: 800; }
+.metas-card-fech .metas-card-botoes { flex-wrap: wrap; align-items: stretch; }
+
+.metas-card-fech .metas-card-topo a { white-space: normal; }
