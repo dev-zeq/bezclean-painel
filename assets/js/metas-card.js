@@ -8,6 +8,9 @@
   const caixa = document.getElementById('metasCard');
   if (!caixa) return;
   const esc = v => { const n = document.createElement('i'); n.textContent = v == null ? '' : String(v); return n.innerHTML; };
+  const CHAVE_ABERTO = 'bez-metas-card-aberto';
+  const estaAberto = () => { try { return localStorage.getItem(CHAVE_ABERTO) === '1'; } catch { return false; } };
+  const guardarAberto = v => { try { localStorage.setItem(CHAVE_ABERTO, v ? '1' : '0'); } catch {} };
   let metas = [], atual = null, movs = [], lembretes = [], dist = null, usuario = null, timer = null;
 
   const olho = oculto => oculto
@@ -30,10 +33,19 @@
     const din = D.dinheiro;
     const aviso = C.lembretesPendentes(atual, movs, lembretes, D.lembretesVistos())[0];
     const nota = d.fechado ? (d.pendente > 0 ? 'Fechado · falta transferir' : 'Fechado ✓') : d.qtdAbertos ? d.qtdAbertos + ' recebimento(s) ainda não fechado(s)' : 'Nenhum recebimento hoje';
-    caixa.className = 'metas-card metas-card-fech';
+    const aberto = estaAberto();
+    const resumoTexto = d.pendente > 0 ? 'Pendente ' + din(d.pendente) : (pendAnt > 0 || anteriores.length) ? 'Há dias para fechar' : d.qtdAbertos ? d.qtdAbertos + ' sem fechar' : d.fechado ? 'Fechado ✓' : 'Sem recebimentos';
+    const resumoClasse = d.pendente > 0 || pendAnt > 0 || anteriores.length ? 'atencao' : '';
+    caixa.className = 'metas-card metas-card-fech' + (aberto ? ' aberto' : ' recolhido');
     caixa.innerHTML =
-      '<div class="metas-card-topo"><a href="metas.html" title="Abrir Metas Financeiras">💰 Fechamento de hoje</a>' +
-      '<span class="pct">' + Math.floor(r.percentual) + '%</span>' + botaoOlho(oculto) + '</div>' +
+      '<div class="metas-card-topo"><button type="button" class="fech-toggle" data-toggle aria-expanded="' + aberto + '" aria-controls="fechDetalhe">' +
+        '<span class="fech-texto"><span class="fech-titulo">💰 Fechamento de hoje</span>' +
+        '<span class="fech-resumo ' + resumoClasse + '">' + resumoTexto + '</span></span>' +
+        '<span class="pct">' + Math.floor(r.percentual) + '%</span>' +
+        '<svg class="fech-seta" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
+        botaoOlho(oculto) + '</div>' +
+      barra(r.percentual) +
+      '<div id="fechDetalhe" class="fech-detalhe"' + (aberto ? '' : ' hidden') + '>' +
       '<div class="fech-grade">' +
         '<div><span>Recebido hoje</span><b>' + din(d.recebido) + '</b></div>' +
         '<div><span>Despesas (' + cfg.pct_despesas + '%)</span><b>' + din(d.despesas) + '</b></div>' +
@@ -42,16 +54,17 @@
         '<div class="' + (d.pendente > 0 ? 'atencao' : '') + '"><span>Pendente de transferência</span><b>' + din(d.pendente) + '</b></div>' +
         '<div><span>Meta de ' + din(r.valorTotal) + '</span><b>' + din(r.acumulado) + '</b></div>' +
       '</div>' +
-      barra(r.percentual) +
       '<div class="metas-card-info"><span>' + esc(nota) + (pendAnt > 0 ? ' · <b>+' + din(pendAnt) + '</b> pendentes de dias anteriores' : '') + '</span></div>' +
       (anteriores.length ? '<div class="metas-card-info"><span class="atencao-txt">' + anteriores.length + ' dia(s) anterior(es) com recebimento sem fechar.</span><button type="button" class="mt-btn secundario" data-dia="' + anteriores[0].dia + '">Fechar ' + C.mostrarCurta(anteriores[0].dia) + '</button></div>' : '') +
       '<div class="metas-card-botoes"><button type="button" class="mt-btn primario fech-principal" data-fechar>Realizar fechamento do dia</button>' +
       '<button type="button" class="mt-btn secundario" data-guardar>＋ Guardar</button><a class="metas-card-link" href="metas.html">Ver metas</a></div>' +
-      (aviso ? '<div class="metas-card-info"><span><b>' + esc(aviso.titulo) + '.</b> ' + esc(aviso.texto) + '</span><button type="button" class="mt-btn secundario" data-visto="' + aviso.tipo + '">Ok</button></div>' : '');
+      (aviso ? '<div class="metas-card-info"><span><b>' + esc(aviso.titulo) + '.</b> ' + esc(aviso.texto) + '</span><button type="button" class="mt-btn secundario" data-visto="' + aviso.tipo + '">Ok</button></div>' : '') +
+      '</div>';
     const abrirFechamento = dia => window.MetasFechamento.abrir({
       meta: atual, config: dist.config, fechamentos: dist.fechamentos, abertos: dist.abertos, movs, dia,
       aoConcluir: async mensagem => { await carregar(); celebrar(); toastCard(mensagem); }
     });
+    caixa.querySelector('[data-toggle]').onclick = () => { guardarAberto(!estaAberto()); render(); };
     caixa.querySelector('[data-fechar]').onclick = () => abrirFechamento(null);
     const ant = caixa.querySelector('[data-dia]');
     if (ant) ant.onclick = () => abrirFechamento(ant.dataset.dia);
