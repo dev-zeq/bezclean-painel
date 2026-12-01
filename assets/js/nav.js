@@ -14,6 +14,7 @@
     clientes: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m4 9v-2a6 6 0 0 0-4-5.7"/>',
     orcamentos: '<path d="M7 3h7l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h4M9 12h6m-6 4h6"/>',
     campanhas: '<path d="M3 10v4h4l10 5V5L7 10H3Zm4 4 2 7h3l-2-6M21 9v6"/>',
+    metas: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
     mais: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
   };
 
@@ -23,6 +24,7 @@
     {label: "Clientes", href: "clientes.html", pages: ["clientes.html"]},
     {label: "Orçamentos", href: "orcamentos.html", pages: ["orcamentos.html"]},
     {label: "Campanhas", href: "campanhas.html", pages: ["campanhas.html"]},
+    {label: "Metas Financeiras", href: "metas.html", pages: ["metas.html"]},
     {label: "Mensagens", href: "mensagens.html", pages: ["mensagens.html"]},
     {label: "Configurações", href: "configuracoes.html", pages: ["configuracoes.html", "tabela-precos.html"]}
   ];
@@ -31,6 +33,7 @@
     {...desktop[1], icon: icons.clientes},
     {...desktop[2], icon: icons.orcamentos},
     {...desktop[3], icon: icons.campanhas},
+    {label: "Metas", href: "metas.html", pages: ["metas.html"], icon: icons.metas},
     {label: "Mais", href: "configuracoes.html", pages: ["configuracoes.html", "tabela-precos.html", "mensagens.html"], icon: icons.mais}
   ];
   const current = item => item.pages.includes(file) ? ' aria-current="page"' : "";
@@ -49,8 +52,9 @@
     `<button id="signOutBtn" class="nav-signout" type="button">Sair</button>`;
 
   const tabs = document.createElement("nav");
-  tabs.className = "mobile-tabs";
+  tabs.className = "mobile-tabs" + (mobile.length > 5 ? " dense" : "");
   tabs.setAttribute("aria-label", "Páginas do painel");
+  tabs.style.gridTemplateColumns = `repeat(${mobile.length}, minmax(0, 1fr))`;
   tabs.innerHTML = mobile.map(item => `<a href="${withVersion(item.href)}" class="mobile-tab${current(item) ? " is-active" : ""}"${current(item)}>${item.icon ? icon(item.icon) : ""}<span>${item.label}</span></a>`).join("");
   header.after(tabs);
 

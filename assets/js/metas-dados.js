@@ -1,0 +1,197 @@
+// Metas Financeiras — acesso ao Supabase, privacidade, celebração e lembretes.
+// Tudo passa pelo RLS da conta logada; nada aqui calcula valores (isso é do MetasCore).
+(function () {
+  'use strict';
+  const C = window.MetasCore;
+  const db = () => panelSupabase;
+
+  const guardar = (chave, valor) => { try { localStorage.setItem(chave, JSON.stringify(valor)); } catch {} };
+  const ler = (chave, padrao) => { try { const v = JSON.parse(localStorage.getItem(chave)); return v ?? padrao; } catch { return padrao; } };
+
+  const novoId = () => (typeof crypto?.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ (Math.random() * 16) >> (c / 4)).toString(16)));
+
+  /* ---------- Privacidade ---------- */
+
+  const CHAVE_OCULTAR = 'bez-metas-ocultar';
+  const ouvintes = new Set();
+  const privacidade = {
+    oculto: () => ler(CHAVE_OCULTAR, false) === true,
+    definir(valor) { guardar(CHAVE_OCULTAR, !!valor); ouvintes.forEach(fn => fn(!!valor)); },
+    alternar() { this.definir(!this.oculto()); },
+    aoMudar(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); }
+  };
+  /** Dinheiro em centavos → texto, ou máscara quando a privacidade está ligada. */
+  const dinheiro = centavos => (privacidade.oculto() ? 'R$ ••••' : C.moeda(C.reais(centavos)));
+  window.addEventListener('storage', e => { if (e.key === CHAVE_OCULTAR) ouvintes.forEach(fn => fn(privacidade.oculto())); });
+
+  /* ---------- Leitura ---------- */
+
+  const mensagemErro = (erro, padrao) => {
+    const texto = String(erro?.message || '');
+    if (erro?.code === '42P01' || /does not exist|schema cache/i.test(texto)) return 'As Metas Financeiras ainda não foram ativadas no banco de dados.';
+    if (erro?.code === '42501' || /row-level security|permission denied/i.test(texto)) return 'Sem permissão. Saia e entre novamente.';
+    if (/network|failed to fetch|load failed/i.test(texto)) return 'Sem conexão com o servidor. Tente de novo.';
+    return texto ? padrao + ' (' + texto + ')' : padrao;
+  };
+
+  async function carregarMetas() {
+    const { data, error } = await db().from('metas_financeiras').select('*').order('created_at');
+    if (error) throw Object.assign(new Error(mensagemErro(error, 'Não foi possível carregar as metas.')), { codigo: error.code });
+    return data || [];
+  }
+
+  // O PostgREST devolve no máximo 1.000 linhas por pedido: busca em páginas.
+  async function carregarMovimentos(metaId) {
+    const todos = [];
+    for (let pagina = 0; pagina < 20; pagina++) {
+      const { data, error } = await db().from('metas_financeiras_movimentacoes')
+        .select('id,meta_id,tipo,valor,data,observacao,created_at')
+        .eq('meta_id', metaId).order('data', { ascending: false }).order('created_at', { ascending: false })
+        .range(pagina * 1000, pagina * 1000 + 999);
+      if (error) throw new Error(mensagemErro(error, 'Não foi possível carregar o histórico.'));
+      todos.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    return todos;
+  }
+
+  async function carregarItens(metaId) {
+    const { data, error } = await db().from('metas_financeiras_itens').select('*').eq('meta_id', metaId).order('ordem').order('created_at');
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível carregar os equipamentos.'));
+    return data || [];
+  }
+
+  async function carregarLembretes(metaId) {
+    const { data, error } = await db().from('metas_financeiras_lembretes').select('*').eq('meta_id', metaId);
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível carregar os lembretes.'));
+    return data || [];
+  }
+
+  /* ---------- Gravação ---------- */
+
+  const UNICO = '23505';
+
+  /**
+   * Registra um depósito ou retirada. A chave de idempotência evita duplicar se o toque for repetido:
+   * se o banco já tem aquela chave, o registro anterior vale e não é erro.
+   */
+  async function registrar({ meta_id, tipo, valor, data, observacao, chave }) {
+    const { error } = await db().from('metas_financeiras_movimentacoes').insert({
+      meta_id, tipo, valor, data, observacao: observacao || null, chave_idempotencia: chave || novoId()
+    });
+    if (error && error.code !== UNICO) throw new Error(mensagemErro(error, 'Não foi possível registrar.'));
+    return { repetido: !!error };
+  }
+
+  async function atualizarMovimento(id, campos) {
+    const { data, error } = await db().from('metas_financeiras_movimentacoes').update(campos).eq('id', id).select('id').maybeSingle();
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível salvar.'));
+    if (!data) throw new Error('Registro não encontrado. Atualize a página.');
+  }
+
+  async function excluirMovimento(id) {
+    const { data, error } = await db().from('metas_financeiras_movimentacoes').delete().eq('id', id).select('id');
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível excluir.'));
+    if (!data?.length) throw new Error('Registro não encontrado. Atualize a página.');
+  }
+
+  async function criarMeta(dados, itens = []) {
+    const { data, error } = await db().rpc('metas_financeiras_criar', { p_dados: dados, p_itens: itens });
+    if (error) {
+      if (error.code === UNICO) throw new Error('Já existe uma meta ativa com esse nome.');
+      throw new Error(mensagemErro(error, 'Não foi possível criar a meta.'));
+    }
+    return data;
+  }
+
+  async function atualizarMeta(id, campos) {
+    const { data, error } = await db().from('metas_financeiras').update(campos).eq('id', id).select('id').maybeSingle();
+    if (error) {
+      if (error.code === UNICO) throw new Error('Já existe uma meta ativa com esse nome.');
+      throw new Error(mensagemErro(error, 'Não foi possível salvar a meta.'));
+    }
+    if (!data) throw new Error('Meta não encontrada. Atualize a página.');
+  }
+
+  async function salvarItem(item) {
+    const campos = {
+      nome: item.nome, preco_estimado: item.preco_estimado, preco_efetivo: item.preco_efetivo,
+      link: item.link || null, status: item.status
+    };
+    const consulta = item.id
+      ? db().from('metas_financeiras_itens').update(campos).eq('id', item.id)
+      : db().from('metas_financeiras_itens').insert({ ...campos, meta_id: item.meta_id, ordem: item.ordem ?? 0 });
+    const { error } = await consulta;
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível salvar o item.'));
+  }
+
+  async function excluirItem(id) {
+    const { error } = await db().from('metas_financeiras_itens').delete().eq('id', id);
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível excluir o item.'));
+  }
+
+  async function salvarLembrete(id, campos) {
+    const { error } = await db().from('metas_financeiras_lembretes').update(campos).eq('id', id);
+    if (error) throw new Error(mensagemErro(error, 'Não foi possível salvar o lembrete.'));
+  }
+
+  /* ---------- Celebração (25 / 50 / 75 / 100%) ---------- */
+
+  const chaveMarcos = id => 'bez-metas-marcos-' + id;
+  /** Marcos ainda não comemorados. Sem registro anterior, só registra (não comemora o que já existia). */
+  function marcosParaComemorar(meta, percentual) {
+    const chave = chaveMarcos(meta.id), vistos = ler(chave, null);
+    const atingidos = C.marcosAtingidos(percentual);
+    if (vistos === null) { guardar(chave, atingidos); return []; }
+    const novos = C.marcosNovos(percentual, vistos);
+    if (novos.length) guardar(chave, [...new Set([...vistos, ...atingidos])]);
+    return novos;
+  }
+
+  function comemorar(marco, nomeMeta) {
+    const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const caixa = document.createElement('div');
+    caixa.className = 'metas-celebra' + (reduzido ? ' sem-movimento' : '');
+    caixa.setAttribute('role', 'status');
+    const brilhos = reduzido ? '' : Array.from({ length: 14 }, (_, i) =>
+      '<i style="--x:' + (Math.round(Math.cos(i * 0.45) * 90)) + 'px;--y:' + (-40 - (i % 5) * 18) + 'px;--d:' + (i * 40) + 'ms"></i>').join('');
+    caixa.innerHTML = brilhos + '<strong>' + (marco === 100 ? '🎉 Meta atingida!' : marco + '% da meta') + '</strong><span></span>';
+    caixa.querySelector('span').textContent = nomeMeta;
+    document.body.append(caixa);
+    setTimeout(() => caixa.classList.add('saindo'), 3600);
+    setTimeout(() => caixa.remove(), 4200);
+  }
+
+  /* ---------- Lembretes dentro do painel ---------- */
+
+  const CHAVE_VISTOS = 'bez-metas-lembretes-vistos';
+  function lembretesVistos() {
+    const hoje = C.hoje(), todos = ler(CHAVE_VISTOS, {});
+    // Só guarda o dia de hoje: o resto é descartado.
+    return Object.fromEntries(Object.entries(todos).filter(([k]) => k.endsWith('|' + hoje)));
+  }
+  function marcarLembreteVisto(tipo) {
+    const vistos = lembretesVistos(); vistos[tipo + '|' + C.hoje()] = true; guardar(CHAVE_VISTOS, vistos);
+  }
+
+  function permissaoNotificacao() { return 'Notification' in window ? Notification.permission : 'unsupported'; }
+  async function pedirNotificacao() { return 'Notification' in window ? Notification.requestPermission() : 'unsupported'; }
+  async function notificar(titulo, texto, tag) {
+    if (permissaoNotificacao() !== 'granted') return false;
+    try {
+      const registro = await navigator.serviceWorker?.getRegistration?.();
+      if (registro?.showNotification) { await registro.showNotification(titulo, { body: texto, tag, icon: 'https://bezclean.com.br/imagens/LOGO.png' }); return true; }
+      new Notification(titulo, { body: texto, tag });
+      return true;
+    } catch { return false; }
+  }
+
+  window.MetasDados = {
+    novoId, privacidade, dinheiro, mensagemErro,
+    carregarMetas, carregarMovimentos, carregarItens, carregarLembretes,
+    registrar, atualizarMovimento, excluirMovimento, criarMeta, atualizarMeta, salvarItem, excluirItem, salvarLembrete,
+    marcosParaComemorar, comemorar, lembretesVistos, marcarLembreteVisto, permissaoNotificacao, pedirNotificacao, notificar
+  };
+})();

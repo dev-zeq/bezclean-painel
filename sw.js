@@ -1,5 +1,5 @@
 // Ao publicar uma versão nova, altere somente esta constante e use o mesmo valor nos links dos HTML.
-const APP_VERSION = "20261130a";
+const APP_VERSION = "20261201a";
 const CACHE_NAME = `bezclean-painel-${APP_VERSION}-avaliacao`;
 const asset = path => `${path}?v=${APP_VERSION}`;
 const APP_SHELL = [
@@ -11,6 +11,13 @@ const APP_SHELL = [
   asset("/tabela-precos.html"),
   asset("/mensagens.html"),
   asset("/campanhas.html"),
+  asset("/metas.html"),
+  asset("/assets/css/metas.css"),
+  asset("/assets/js/metas-core.js"),
+  asset("/assets/js/metas-dados.js"),
+  asset("/assets/js/metas-deposito.js"),
+  asset("/assets/js/metas.js"),
+  asset("/assets/js/metas-card.js"),
   asset("/assets/css/campanhas.css"),
   asset("/assets/js/campanhas-core.js"),
   asset("/assets/js/campanhas.js"),

@@ -13,12 +13,39 @@ const dateKey = date => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", t
 const today = dateKey(new Date());
 const tomorrow = dateKey(new Date(Date.now() + 86400000));
 const slot = (day, time) => new Date(day + "T" + time + ":00-03:00").toISOString();
-const client = { id: "cliente-teste", nome: "Cliente de teste", telefone: "47999990000", cidade: "Itapema", bairro: "Centro" };
+const client = { id: "30000000-0000-4000-8000-0000000000a1", nome: "Cliente de teste", telefone: "47999990000", cidade: "Itapema", bairro: "Centro" };
 const apartment = { id: "apartamento-teste", nome: "Apartamento de teste", edificio: "Edifício de teste", ativo: true, airbnb: true };
 const created = (id, day, start, end, extra = {}) => ({
   id, inicio_em: slot(day, start), fim_em: slot(day, end), descricao_servico: "Limpeza de teste",
   status: "confirmado", status_pagamento: "pendente", valor: 180, tipo: "faxina", cliente_id: client.id, ...extra
 });
+const shift = days => dateKey(new Date(Date.now() + days * 86400000));
+const metaCamera = {
+  id: "10000000-0000-4000-8000-0000000000c1", owner_id: owner, nome: "Projeto Câmera 2027", descricao: "Equipamento de vídeo para 2027.",
+  valor_total: 35000, meta_diaria: 350, saldo_inicial: 0, data_inicio: "2026-12-01", data_fim: "2027-03-10",
+  dias_semana: [0, 1, 2, 3, 4, 5, 6], status: "ativa", concluida_em: null, created_at: "2026-11-30T12:00:00Z", updated_at: "2026-11-30T12:00:00Z"
+};
+const metaViagem = {
+  id: "10000000-0000-4000-8000-0000000000c2", owner_id: owner, nome: "Viagem (teste)", descricao: null,
+  valor_total: 8000, meta_diaria: 100, saldo_inicial: 200, data_inicio: shift(-20), data_fim: shift(60),
+  dias_semana: [0, 1, 2, 3, 4, 5, 6], status: "ativa", concluida_em: null, created_at: "2026-11-30T12:30:00Z", updated_at: "2026-11-30T12:30:00Z"
+};
+const viagemPorDia = [100, 100, 60, 0, 250, 100, 100, 0, 0, 100, 100, 100, 150, 100, 40, 100, 100, 0, 100, 100, 60];
+const lembretesPadrao = id => [["manha", "07:00:00", null], ["noite", "19:00:00", null], ["resumo_semanal", "19:30:00", 0]]
+  .map(([tipo, hora, dia]) => ({ id: randomUUID(), owner_id: owner, meta_id: id, tipo, hora, dia_semana: dia, ativo: true }));
+const metasSeed = {
+  metas_financeiras: [metaCamera, metaViagem],
+  metas_financeiras_movimentacoes: [
+    ...viagemPorDia.flatMap((valor, i) => valor ? [{ id: randomUUID(), owner_id: owner, meta_id: metaViagem.id, tipo: "deposito", valor, data: shift(i - 20), observacao: i === 4 ? "Serviço grande" : null, created_at: shift(i - 20) + "T20:00:00Z" }] : []),
+    { id: randomUUID(), owner_id: owner, meta_id: metaViagem.id, tipo: "retirada", valor: 30, data: shift(-5), observacao: "Gasolina", created_at: shift(-5) + "T21:00:00Z" }
+  ],
+  metas_financeiras_itens: [
+    { id: randomUUID(), owner_id: owner, meta_id: metaCamera.id, nome: "Sony A7S III", preco_estimado: 0, preco_efetivo: null, link: null, status: "pendente", ordem: 0 },
+    { id: randomUUID(), owner_id: owner, meta_id: metaCamera.id, nome: "Filtro ND", preco_estimado: 800, preco_efetivo: 750, link: "https://exemplo.com/nd", status: "comprado", ordem: 1 }
+  ],
+  metas_financeiras_lembretes: [...lembretesPadrao(metaCamera.id), ...lembretesPadrao(metaViagem.id)]
+};
+
 const records = {
   agendamentos: [
     created("atendimento-teste", today, "09:00", "10:30"),
@@ -39,7 +66,8 @@ const records = {
   orcamentos: [{ id: "6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b", cliente_id: client.id, status: "enviado", valor_total: 180, endereco: "Rua de teste, 1", observacoes: null, agendamento_id: null, campanha_cliente_id: null, excluido_em: null, created_at: new Date(Date.now() - 5 * 86400000).toISOString() }],
   orcamento_itens: [{ id: "item-orcamento-teste", orcamento_id: "6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b", catalogo_preco_id: "servico-teste", nome: "Sofá de teste", quantidade: 1, valor_unitario: 120, valor_total: 120, valor_original: null }, { id: "item-orcamento-teste-2", orcamento_id: "6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b", catalogo_preco_id: "cadeira-teste", nome: "Cadeira", quantidade: 2, valor_unitario: 30, valor_total: 60, valor_original: null }],
   modelos_mensagem: [], campanhas: [], campanha_clientes: [], campanha_contatos: [],
-  promocao_precos: [], catalogo_regras: []
+  promocao_precos: [], catalogo_regras: [],
+  ...metasSeed
 };
 
 const to64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -107,12 +135,22 @@ const reserved = createAssistantHandler(
         return say(Object.entries(result.livres_por_dia).map(([day, slots]) => day.split("-").reverse().join("/") + ": " + (slots.join(", ") || "sem janelas")).join("\n"));
       }
       if (last.tool_call_id === "preview-ver_agenda") return say("Encontrei " + result.atendimentos.length + " atendimento(s) e " + result.bloqueios.length + " bloqueio(s). Toque para abrir.");
+      const asked = [...messages].reverse().find(m => m.role === "user")?.content?.toLowerCase() || "";
+      if (last.tool_call_id === "preview-buscar_clientes" && /altere|mude|arquive|restaure/.test(asked)) {
+        const found = result.clientes[0];
+        if (!found) return say("Não encontrei esse cliente.");
+        const next = /arquive|restaure/.test(asked)
+          ? ["propor_arquivar_cliente", { cliente_id: found.id, arquivar: !/restaure/.test(asked) }]
+          : ["propor_cliente", { cliente_id: found.id, telefone: "47 98888-7777", bairro: "Meia Praia" }];
+        return use(...next);
+      }
       if (last.tool_call_id === "preview-buscar_clientes") {
         const found = result.clientes[0];
         if (!found) return say("Não encontrei esse cliente.");
         return Response.json({ choices: [{ message: { role: "assistant", content: "", tool_calls: [{ id: "preview-link_whatsapp", type: "function", function: { name: "link_whatsapp", arguments: JSON.stringify({ telefone: found.telefone, nome: found.nome, mensagem: "Olá, " + found.nome + "! Tudo bem? Passando para lembrar do seu atendimento." }) } }] } }] });
       }
       if (last.tool_call_id === "preview-link_whatsapp") return say("Escrevi a mensagem. Toque no botão para abrir o WhatsApp e enviar.");
+      if (last.tool_call_id === "preview-metas_financeiras") return say(result.metas.map(m => m.nome + ": guardado R$ " + m.guardado + " de R$ " + m.valor_total + " (" + m.percentual_concluido + "%). Você está " + m.situacao_no_plano + ". Para fechar no prazo: R$ " + m.valor_por_dia_para_fechar_no_prazo + " por dia.").join("\n") || "Nenhuma meta.");
       if (last.tool_call_id.startsWith("preview-propor_")) return say("Montei o cartão. Confira e toque em confirmar.");
       return say("Pronto.");
     }
@@ -120,6 +158,10 @@ const reserved = createAssistantHandler(
     const question = rawQuestion.toLowerCase();
     const date = question.includes("amanhã") || question.includes("amanha") ? tomorrow : today;
 
+    if (/cadastr/.test(question) && /cliente/.test(question)) return use("propor_cliente", { nome: "Joana Prado", telefone: "47 91234-5678", cidade: "Itapema", bairro: "Centro" });
+    if (/altere|mude|arquive|restaure/.test(question)) return use("buscar_clientes", { termo: "Cliente de teste", incluir_arquivados: /restaure/.test(question) });
+    if (/guardei|registre|guardar/.test(question)) return use("propor_deposito", { valor: Number((question.match(/r\$\s*(\d+(?:[.,]\d+)?)/) || [])[1]?.replace(",", ".")) || 350, meta: /c[aâ]mera/.test(question) ? "câmera" : "" });
+    if (/meta|falta|atrasad|guardar por dia|nesta semana/.test(question)) return use("metas_financeiras", { meta: /c[aâ]mera/.test(question) ? "câmera" : "" });
     if (/bloque/.test(question)) return use("propor_bloqueio", { data: date, hora_inicio: "10:00", hora_fim: "12:00", motivo: "Compromisso" });
     if (/conclu/.test(question)) return use("propor_concluir", { agendamento_id: "1b4e28ba-2fa1-41d2-883f-0016d3cca427", pedir_avaliacao: /avalia/.test(question) });
     if (/agendar o or[cç]amento/.test(question)) return use("propor_agendar_orcamento", { orcamento_id: "6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b", data: tomorrow, hora_inicio: "15:00" });
@@ -211,12 +253,26 @@ async function api(request, url) {
     record.excluido_em = path.endsWith("excluir") ? new Date().toISOString() : null;
     return new Response(null, { status: 204 });
   }
+  if (path === "/rest/v1/rpc/metas_financeiras_criar") {
+    const { p_dados, p_itens } = await request.json();
+    if (records.metas_financeiras.some(m => m.status !== "arquivada" && m.nome.toLowerCase() === String(p_dados.nome).toLowerCase())) {
+      return Response.json({ code: "23505", message: "duplicate key value violates unique constraint" }, { status: 409 });
+    }
+    const id = randomUUID();
+    records.metas_financeiras.push({ id, owner_id: owner, status: "ativa", descricao: null, saldo_inicial: 0, created_at: new Date().toISOString(), ...p_dados });
+    records.metas_financeiras_lembretes.push(...lembretesPadrao(id));
+    (p_itens || []).forEach((item, ordem) => records.metas_financeiras_itens.push({ id: randomUUID(), owner_id: owner, meta_id: id, preco_estimado: 0, preco_efetivo: null, link: null, status: "pendente", ordem, ...item }));
+    return Response.json(id);
+  }
   const table = path.split("/").pop();
   if (!Object.hasOwn(records, table)) return new Response(null, { status: 404 });
   let rows = records[table].filter(row => matches(row, url.searchParams));
   if (request.method === "POST") {
     const payload = await request.json();
-    rows = [payload].flat().map(row => ({ id: randomUUID(), ...row }));
+    rows = [payload].flat().map(row => ({ id: randomUUID(), owner_id: owner, created_at: new Date().toISOString(), ...row }));
+    if (table === "metas_financeiras_movimentacoes" && rows.some(row => row.chave_idempotencia && records[table].some(old => old.chave_idempotencia === row.chave_idempotencia))) {
+      return Response.json({ code: "23505", message: "duplicate key value violates unique constraint \"metas_mov_chave_unica\"" }, { status: 409 });
+    }
     records[table].push(...rows);
   }
   if (request.method === "PATCH") {
@@ -233,7 +289,7 @@ async function api(request, url) {
 async function staticFile(path) {
   const name = path === "/" ? "/index.html" : path;
   const file = resolve(repo, "." + name);
-  if (!file.startsWith(repo + sep) || !/^\/((index|clientes|orcamentos|configuracoes|campanhas|mensagens|tabela-precos)\.html$|(assets|proposta-agenda)\/)/.test(name)) {
+  if (!file.startsWith(repo + sep) || !/^\/((index|clientes|orcamentos|configuracoes|campanhas|mensagens|tabela-precos|metas)\.html$|(assets|proposta-agenda)\/)/.test(name)) {
     return new Response("Prévia local da Agenda", { status: 404 });
   }
   const content = await readFile(file, "utf8");

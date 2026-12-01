@@ -1,5 +1,18 @@
 # Progresso — Painel Bezclean
 
+## Assistente Bez mexe em clientes — 01/12/2026
+
+- Duas ferramentas novas no nível **Agir**: `propor_cliente` (cadastrar ou alterar dados) e `propor_arquivar_cliente` (arquivar ou restaurar). Sempre por cartão de confirmação; o navegador grava pelos mesmos caminhos da tela Clientes. O Assistente **nunca exclui** cliente.
+- Regras: nome e WhatsApp com DDD para cadastrar; WhatsApp repetido é recusado (inclusive de cliente arquivado, como no banco); alteração mostra "antes → depois" e só leva o que mudou; arquivar avisa de agendamentos futuros e orçamentos em aberto. A busca de clientes agora devolve o `id` e aceita incluir arquivados.
+- Testes: 8 novos (`tests/clientes-assistente.test.mjs`); fluxos conferidos na prévia local. Sem mudança de banco.
+
+## Metas Financeiras — 01/12/2026
+
+- Nova seção **Metas Financeiras** (menu, ícone de alvo): várias metas, dashboard, gráfico planejado × real, calendário de hábito, "Guardar dinheiro" com atalhos, histórico editável, equipamentos e lembretes. Cartão compacto com ocultar valores na página inicial e consulta/cartão de depósito no Assistente Bez. Detalhes e regras em [Metas Financeiras](supabase/metas-financeiras.md).
+- Banco novo e aditivo (4 tabelas, RLS por conta, função de criação). **Migração aplicada em produção em 01/12/2026** (projeto `bezclean-painel`): RLS ligado nas 4 tabelas, uma política por conta, visitante sem acesso. A Edge Function `assistente-bez` foi reimplantada (versão 10); antes dela, a versão 9 era idêntica à `main`. O frontend só vai ao ar com o merge do PR.
+- Testes: cálculo (24), Assistente (8) e migração/RLS em Postgres local (7) passaram; fluxos no navegador (celular, 320 px, tema escuro) conferidos na prévia local com dados fictícios. O teste `supabase/testes/assistente-isolamento.test.mjs` já falhava antes desta mudança.
+- Lembretes só aparecem com o painel aberto; envio com o painel fechado precisa de Web Push e agendador (documentado, não ativado).
+
 ## Assistente Bez com ferramentas — 27/11/2026
 
 - O Assistente Bez passou a funcionar como a assistente do painel da Elis: o DeepSeek escolhe entre 10 ferramentas (agenda, horários livres, clientes, clientes para retorno, orçamentos pendentes, faturamento, tabela de preços, modelos de mensagem, link de WhatsApp e rascunho de agendamento). Detalhes em [Assistente Bez](supabase/assistente-bez.md).
