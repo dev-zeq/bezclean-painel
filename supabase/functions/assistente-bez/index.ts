@@ -31,6 +31,7 @@ import {
   termoBusca,
   validarHistorico
 } from "./ferramentas.mjs";
+import { filtrarMetas, montarDeposito, resumoMetas } from "./metas.mjs";
 
 type Config = {
   base: string;
@@ -499,6 +500,19 @@ export function createAssistantHandler(config: Config, requestUpstream = fetch, 
             id: "eq." + args.agendamento_id, limit: "1"
           }));
           return addAction(montarPagamento(event, args.situacao));
+        },
+
+        async metas_financeiras(args) {
+          const metas = filtrarMetas(await rest("metas_financeiras?select=*&status=neq.arquivada&order=created_at&limit=20"), args.meta);
+          if (!metas.length) return resumoMetas([], [], nowDate.getTime());
+          const ids = metas.map((m: Record<string, any>) => m.id).join(",");
+          const movs = await restAll("metas_financeiras_movimentacoes?select=meta_id,tipo,valor,data,observacao&meta_id=in.(" + ids + ")&order=data.desc");
+          return resumoMetas(metas, movs, nowDate.getTime());
+        },
+
+        async propor_deposito(args) {
+          const metas = await rest("metas_financeiras?select=id,nome,status,data_inicio&status=neq.arquivada&order=created_at&limit=20");
+          return addAction(montarDeposito(metas, args, nowDate.getTime()));
         }
       };
 

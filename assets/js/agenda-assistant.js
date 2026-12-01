@@ -739,6 +739,19 @@
       return { message: "Horário bloqueado." };
     },
 
+    async meta_deposito(payload) {
+      // A chave vem do cartão: confirmar duas vezes não duplica o registro.
+      const { error } = await panelSupabase.from("metas_financeiras_movimentacoes").insert({
+        meta_id: payload.meta_id, tipo: payload.tipo, valor: payload.valor, data: payload.data,
+        observacao: payload.observacao || null, chave_idempotencia: payload.chave_idempotencia
+      });
+      const repetido = error && error.code === "23505";
+      if (error && !repetido) throw new Error(errorText(error, "Não foi possível registrar na meta."));
+      window.dispatchEvent(new CustomEvent("metas:atualizar"));
+      const valor = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(payload.valor);
+      return { message: repetido ? "Esse registro já estava salvo." : (payload.tipo === "retirada" ? "Retirada de " : "Guardado ") + valor + " na meta " + (payload.meta_nome || "") + "." };
+    },
+
     async pagamento(payload) {
       const { data, error } = await panelSupabase.from("agendamentos").update({ status_pagamento: payload.status_pagamento })
         .eq("id", payload.agendamento_id).eq("status_pagamento", payload.anterior).select("id").maybeSingle();

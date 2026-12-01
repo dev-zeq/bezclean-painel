@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b3867"><title>Bez Clean — Metas Financeiras</title><link rel="stylesheet" href="/assets/css/base.css?v=20261201a"><link rel="stylesheet" href="/assets/css/metas.css?v=20261201a"><link rel="manifest" href="/manifest.webmanifest?v=20261201a"><link rel="apple-touch-icon" href="https://bezclean.com.br/imagens/LOGO.png"><script src="/assets/js/dialogs.js?v=20261201a"></script><script src="/assets/js/gerenciar-core.js?v=20261201a"></script><script src="/assets/js/gerenciar.js?v=20261201a"></script><link rel="stylesheet" href="/proposta-agenda/styles/tokens.css?v=20261201a"><link rel="stylesheet" href="/proposta-agenda/styles/assistant.css?v=20261201a"><link rel="stylesheet" href="/assets/css/agenda-assistant.css?v=20261201a"><link rel="stylesheet" href="/assets/css/panel-theme.css?v=20261201a"><script src="/proposta-agenda/js/theme-manager.js?v=20261201a"></script></head>
+<body>
+<header class="top"></header><script src="/assets/js/nav.js?v=20261201a"></script>
+<main class="metas-page">
+  <div class="heading">
+    <div><p class="eyebrow">PLANEJAMENTO</p><h1>Metas Financeiras</h1><p>Dinheiro separado, dia a dia, até o objetivo.</p></div>
+    <div class="metas-actions">
+      <button id="metasOlho" class="secondary metas-eye" type="button" aria-pressed="false" aria-label="Ocultar valores" title="Ocultar valores"></button>
+      <button id="metasNova" class="primary" type="button">+ Nova meta</button>
+    </div>
+  </div>
+  <div id="metasErro" class="metas-erro hidden" role="alert"></div>
+  <div id="metasBanners"></div>
+  <p id="metasCarregando" class="metas-vazio">Carregando metas…</p>
+  <div id="metasTabs" class="metas-tabs hidden" role="group" aria-label="Metas"></div>
+  <div id="metasInicio" class="hidden"></div>
+  <div id="metasConteudo" class="hidden"></div>
+</main>
+
+<dialog id="metaDialog" class="metas-dialog"><form id="metaForm" class="modal" novalidate>
+  <div class="modal-head"><div><p class="eyebrow">META</p><h2 id="metaFormTitulo">Nova meta</h2></div><button type="button" class="close" data-close="metaDialog" aria-label="Fechar">×</button></div>
+  <label>Nome<input id="mfNome" maxlength="120" placeholder="Ex.: Projeto Câmera 2027" required></label>
+  <label>Descrição <small>(opcional)</small><textarea id="mfDescricao" rows="2" maxlength="500"></textarea></label>
+  <div class="grid">
+    <label>Valor total (R$)<input id="mfTotal" inputmode="decimal" placeholder="35.000,00"></label>
+    <label>Meta diária (R$)<input id="mfDiaria" inputmode="decimal" placeholder="350,00"></label>
+    <label>Início<input id="mfInicio" type="date"></label>
+    <label>Previsão de conclusão<input id="mfFim" type="date"></label>
+    <label class="full">Saldo inicial (R$)<input id="mfSaldo" inputmode="decimal" placeholder="0,00"></label>
+  </div>
+  <p id="mfSugestao" class="md-aviso"></p>
+  <label>Dias que contam</label>
+  <div id="mfDias" class="metas-dias"></div>
+  <p class="md-aviso">Sábados, domingos e feriados contam por padrão. Desmarque os dias que não entram na meta.</p>
+  <p id="mfErro" class="msg" role="alert"></p>
+  <div class="actions"><button type="button" class="secondary" data-close="metaDialog">Cancelar</button><button id="mfSalvar" type="submit" class="primary">Salvar meta</button></div>
+</form></dialog>
+
+<dialog id="movDialog" class="metas-dialog"><form id="movForm" class="modal" novalidate>
+  <div class="modal-head"><div><p class="eyebrow">MOVIMENTAÇÃO</p><h2>Editar registro</h2></div><button type="button" class="close" data-close="movDialog" aria-label="Fechar">×</button></div>
+  <div class="grid">
+    <label>Tipo<select id="mvTipo"><option value="deposito">Depósito (guardei)</option><option value="retirada">Retirada</option></select></label>
+    <label>Valor (R$)<input id="mvValor" inputmode="decimal"></label>
+    <label>Data<input id="mvData" type="date"></label>
+    <label>Observação<input id="mvObs" maxlength="300"></label>
+  </div>
+  <p id="mvErro" class="msg" role="alert"></p>
+  <div class="actions"><button type="button" class="secondary" data-close="movDialog">Cancelar</button><button id="mvSalvar" type="submit" class="primary">Salvar</button></div>
+</form></dialog>
+
+<dialog id="itemDialog" class="metas-dialog"><form id="itemForm" class="modal" novalidate>
+  <div class="modal-head"><div><p class="eyebrow">EQUIPAMENTO</p><h2 id="itTitulo">Novo item</h2></div><button type="button" class="close" data-close="itemDialog" aria-label="Fechar">×</button></div>
+  <label>Nome<input id="itNome" maxlength="160" placeholder="Ex.: Sony A7S III"></label>
+  <div class="grid">
+    <label>Preço estimado (R$)<input id="itEstimado" inputmode="decimal" placeholder="0,00"></label>
+    <label>Preço efetivo (R$)<input id="itEfetivo" inputmode="decimal" placeholder="quando comprar"></label>
+    <label class="full">Link <small>(opcional)</small><input id="itLink" type="url" inputmode="url" maxlength="500" placeholder="https://"></label>
+    <label class="full">Situação<select id="itStatus"><option value="pendente">Ainda não comprei</option><option value="comprado">Comprado</option><option value="cancelado">Desisti deste item</option></select></label>
+  </div>
+  <p id="itErro" class="msg" role="alert"></p>
+  <div class="actions"><button id="itExcluir" type="button" class="danger hidden">Excluir</button><button type="button" class="secondary" data-close="itemDialog">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
+</form></dialog>
+
+<div id="toast" class="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/js/panel-session.js?v=20261201a"></script><script src="/assets/js/metas-core.js?v=20261201a"></script><script src="/assets/js/metas-dados.js?v=20261201a"></script><script src="/assets/js/metas-deposito.js?v=20261201a"></script><script src="/assets/js/metas.js?v=20261201a"></script><script src="/proposta-agenda/js/icons.js?v=20261201a"></script><script src="/assets/js/agenda-assistant-audio.js?v=20261201a"></script><script src="/assets/js/agenda-assistant.js?v=20261201a"></script><script src="/pwa.js?v=20261201a"></script></body></html>
