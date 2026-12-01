@@ -3,7 +3,7 @@
 ## Metas Financeiras — 01/12/2026
 
 - Nova seção **Metas Financeiras** (menu, ícone de alvo): várias metas, dashboard, gráfico planejado × real, calendário de hábito, "Guardar dinheiro" com atalhos, histórico editável, equipamentos e lembretes. Cartão compacto com ocultar valores na página inicial e consulta/cartão de depósito no Assistente Bez. Detalhes e regras em [Metas Financeiras](supabase/metas-financeiras.md).
-- Banco novo e aditivo (4 tabelas, RLS por conta, função de criação). **Não aplicado em produção**; o conector do Supabase desta sessão só enxerga o projeto `planilha-treinos`, então a comparação com o banco de produção não foi feita.
+- Banco novo e aditivo (4 tabelas, RLS por conta, função de criação). **Migração aplicada em produção em 01/12/2026** (projeto `bezclean-painel`): RLS ligado nas 4 tabelas, uma política por conta, visitante sem acesso. A Edge Function `assistente-bez` foi reimplantada (versão 10); antes dela, a versão 9 era idêntica à `main`. O frontend só vai ao ar com o merge do PR.
 - Testes: cálculo (24), Assistente (8) e migração/RLS em Postgres local (7) passaram; fluxos no navegador (celular, 320 px, tema escuro) conferidos na prévia local com dados fictícios. O teste `supabase/testes/assistente-isolamento.test.mjs` já falhava antes desta mudança.
 - Lembretes só aparecem com o painel aberto; envio com o painel fechado precisa de Web Push e agendador (documentado, não ativado).
 

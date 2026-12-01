@@ -47,7 +47,7 @@ Configuráveis por meta (07:00 meta do dia, 19:00 conferência, domingo 19:30 re
 
 **Não há envio com o painel fechado.** O projeto não tem Web Push nem agendador. Para ter, é preciso (1) gerar chaves VAPID e guardá-las como segredos da Edge Function, (2) salvar a inscrição push de cada aparelho numa tabela nova, (3) criar uma Edge Function que lê `metas_financeiras_lembretes`, usa `MetasCore.lembretesPendentes` e envia o push, e (4) agendá-la com pg_cron a cada 15 min. Isso exige segredos e aprovação, por isso não foi ativado.
 
-## Ativação (nada foi aplicado em produção)
+## Ativação (passos 1 e 2 feitos em 01/12/2026; falta o 3)
 
 1. Aplicar `20261201120000_metas_financeiras.sql` no projeto do painel (`qunaqtxadifmwbmycqum`).
 2. Reimplantar a Edge Function `assistente-bez`.
