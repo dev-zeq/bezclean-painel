@@ -25,6 +25,9 @@ O Assistente Bez segue o modelo da assistente da Elis: o DeepSeek (`deepseek-fla
 | `propor_concluir` | Cartão para marcar atendimento como concluído e, opcionalmente, pedir avaliação (só cliente ativo com WhatsApp válido). | No **Confirmar**: `status = concluido` só se o status não mudou; depois a function `pedir-avaliacao` (uma vez por cliente) |
 
 | `propor_pagamento` | Cartão para marcar o pagamento de uma faxina ou apartamento como pago, parcial ou pendente (recusa estofados e cancelados). | No **Confirmar**: `status_pagamento` só se ele não mudou desde a pergunta |
+| `propor_cliente` | Cartão para cadastrar cliente (nome e WhatsApp com DDD) ou alterar dados de um existente (mostra antes → depois). Recusa WhatsApp já cadastrado, inclusive de arquivado. | No **Confirmar**: insere ou atualiza em `clientes`, como a tela Clientes |
+| `propor_arquivar_cliente` | Cartão para arquivar (avisa de agendamentos futuros e orçamentos em aberto) ou restaurar um cliente. O Assistente nunca exclui. | No **Confirmar**: `arquivado_em` |
+| `metas_financeiras` / `propor_deposito` | Consulta as metas financeiras e propõe depósito/retirada. Ver [Metas Financeiras](metas-financeiras.md). | Depósito: no **Confirmar**, com chave anti-duplicidade |
 
 **Pagamento (desde 28/11/2026):** estofados só são concluídos depois de pagos, e o banco marca `pago` sozinho ao concluir (gatilho `agendamentos_estofados_concluido_pago`, [migração](migrations/20261128120000_pagamento_estofados_e_antigos.sql), [reversão](pagamento_estofados_rollback.sql)). Faxinas e apartamentos podem pagar depois: os detalhes do atendimento ganharam o seletor Pendente / Pago em parte / Pago. Todos os concluídos antigos foram marcados como pagos, a pedido da equipe.
 
