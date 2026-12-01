@@ -272,3 +272,22 @@
 .metas-card-fech .metas-card-botoes { flex-wrap: wrap; align-items: stretch; }
 
 .metas-card-fech .metas-card-topo a { white-space: normal; }
+
+/* Cartão de fechamento recolhível (Agenda) */
+.metas-card-fech { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+.metas-card-fech .metas-card-topo { gap: 4px; }
+.fech-toggle { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 0 4px; color: var(--mt-navy); font: inherit; text-align: left; background: transparent; border: 0; cursor: pointer; border-radius: 10px; }
+.fech-toggle:focus-visible { outline: 2px solid var(--mt-blue); outline-offset: 2px; }
+.fech-texto { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.fech-titulo { font-weight: 800; }
+.fech-resumo { min-width: 0; overflow: hidden; color: var(--mt-muted); font-size: .82rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.fech-resumo.atencao { color: var(--mt-warn-fg); }
+.fech-toggle .pct { flex: none; font-weight: 850; color: var(--mt-blue); }
+.fech-seta { flex: none; color: var(--mt-muted); transition: transform .2s ease; }
+.fech-toggle[aria-expanded="true"] .fech-seta { transform: rotate(180deg); }
+.metas-card-fech .metas-barra { height: 6px; }
+.fech-detalhe { display: flex; flex-direction: column; gap: 10px; }
+.fech-detalhe[hidden] { display: none; }
+.metas-card-fech.aberto .metas-barra { height: 8px; }
+@media (max-width: 380px) { .fech-titulo { font-size: .92rem; } }
+@media (prefers-reduced-motion: reduce) { .fech-seta { transition: none; } }

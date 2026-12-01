@@ -1,5 +1,9 @@
 # Progresso — Painel Bezclean
 
+## Cartão de fechamento recolhível na Agenda — 01/12/2026
+
+- O cartão "Fechamento de hoje" da Agenda começa **recolhido** (uma linha com o resumo: pendente, fechado ou dias para fechar, mais o percentual da meta) e abre com um toque, mostrando todos os indicadores e o botão de fechamento. A escolha fica guardada no aparelho. Sem mudança de banco.
+
 ## Distribuição financeira automática das metas — 01/12/2026
 
 - Verificação: o painel só tinha `status_pagamento`; **não havia data de recebimento nem controle de recebimentos**. Criada estrutura nova (4 tabelas, 4 funções) e uma coluna `agendamentos.pago_em` com gatilho; detalhes em [Metas Financeiras](supabase/metas-financeiras.md).
