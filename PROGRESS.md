@@ -1,5 +1,9 @@
 # Progresso — Painel Bezclean
 
+## Valor previsto por dia na visão Semana — 01/12/2026
+
+- Na Agenda, visão **Semana**, cada coluna mostra no rodapé o **Previsto** do dia (soma do valor dos atendimentos ativos, sem bloqueios nem cancelados; "—" nos dias livres). A soma dos sete dias bate com o card "Previsão da semana". Só interface, sem mudança de banco.
+
 ## Cartão de fechamento recolhível na Agenda — 01/12/2026
 
 - O cartão "Fechamento de hoje" da Agenda começa **recolhido** (uma linha com o resumo: pendente, fechado ou dias para fechar, mais o percentual da meta) e abre com um toque, mostrando todos os indicadores e o botão de fechamento. A escolha fica guardada no aparelho. Sem mudança de banco.

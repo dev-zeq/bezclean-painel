@@ -680,6 +680,37 @@ button.appt-card:hover {
   border-top: 1px dashed var(--bz-border);
 }
 
+.week-day-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 6px;
+  margin-top: auto;
+  padding-top: 7px;
+  border-top: 1px solid var(--bz-border);
+  color: var(--bz-muted);
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.week-day-total b {
+  margin-left: auto;
+  color: var(--bz-ink);
+  font-size: 0.88rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.week-day-total.is-empty b {
+  color: var(--bz-muted);
+  font-weight: 600;
+}
+
+.week-free-footer + .week-day-total {
+  margin-top: 0;
+}
+
 .week-free-btn {
   flex: 1;
   min-width: 72px;

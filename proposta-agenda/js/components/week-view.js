@@ -28,7 +28,9 @@
         const key = T.dateKey(d);
         const split = T.daySplitForRender(events, blocks, d);
         const windows = T.computeFreeWindows(events, blocks, d);
-        const activeCount = split.allItems.filter(e => e.kind === "event" && e.active).length;
+        const activeEvents = split.allItems.filter(e => e.kind === "event" && e.active);
+        const activeCount = activeEvents.length;
+        const expected = activeEvents.reduce((sum, e) => sum + (Number(e.item.valor) || 0), 0);
         const morningBusy = split.morning.some(e => e.active);
         const afternoonBusy = split.afternoon.some(e => e.active) || split.noonCarryOver.length > 0;
         days.push({
@@ -38,6 +40,7 @@
           split: split,
           windows: windows,
           activeCount: activeCount,
+          expected: expected,
           morningBusy: morningBusy,
           afternoonBusy: afternoonBusy,
           isToday: key === todayKey,
@@ -111,6 +114,10 @@
               (listItems || '<span class="week-ev-sub" style="padding:6px 2px">Sem atendimentos</span>') +
             "</div>" +
             (freeBtns ? '<div class="week-free-footer">' + freeBtns + "</div>" : "") +
+            '<div class="week-day-total' + (day.activeCount ? "" : " is-empty") + '" title="Valor previsto dos atendimentos do dia">' +
+              "<span>Previsto</span>" +
+              '<b class="tnum">' + (day.activeCount ? S.esc(T.formatMoney(day.expected)) : "—") + "</b>" +
+            "</div>" +
           "</section>"
         );
       }).join("");
