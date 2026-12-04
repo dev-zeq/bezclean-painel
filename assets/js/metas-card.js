@@ -136,7 +136,7 @@
     caixa.hidden = true;
     if (!id) return;
     carregar().then(verificarLembretes);
-    timer = setInterval(verificarLembretes, 60000);
+    timer = setInterval(() => { if (!document.hidden) carregar().then(verificarLembretes); }, 60000);
   }
 
   window.addEventListener('metas:atualizar', () => { if (usuario) carregar(); });
@@ -144,4 +144,6 @@
   db.auth.getSession().then(({ data }) => iniciar(data.session));
   db.auth.onAuthStateChange((_evento, sessao) => iniciar(sessao));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && usuario) carregar(); });
+  window.addEventListener('pageshow', e => { if (e.persisted && usuario) carregar(); });
+  window.addEventListener('online', () => { if (usuario) carregar(); });
 })();

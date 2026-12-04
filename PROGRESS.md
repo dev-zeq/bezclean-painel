@@ -1,5 +1,10 @@
 # Progresso — Painel Bezclean
 
+## Metas: dados sempre atualizados — 04/12/2026
+
+- Problema: a página Metas lia o banco só ao abrir e ficava mostrando valores antigos (ex.: R$ 616 em vez de R$ 864 recebidos no dia, porque o 4º pagamento foi marcado como pago depois). O banco estava correto.
+- Correção: a página Metas se atualiza ao voltar para a aba, ao ganhar foco, ao voltar a conexão e a cada 60 s; só redesenha se algo mudou. Botão ↻ e "Atualizado às HH:MM". O cartão da Agenda também atualiza a cada 60 s. O diálogo "Realizar fechamento do dia" sempre relê o banco antes de mostrar os valores. Sem mudança de banco.
+
 ## Valor previsto por dia na visão Semana — 01/12/2026
 
 - Na Agenda, visão **Semana**, cada coluna mostra no rodapé o **Previsto** do dia (soma do valor dos atendimentos ativos, sem bloqueios nem cancelados; "—" nos dias livres). A soma dos sete dias bate com o card "Previsão da semana". Só interface, sem mudança de banco.

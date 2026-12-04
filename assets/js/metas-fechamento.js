@@ -146,8 +146,13 @@
    * abrir({ meta, config, fechamentos, abertos, movs, dia, aoConcluir(mensagem) })
    * Os dados vêm de quem chama (já carregados); depois de concluir, quem chama recarrega.
    */
-  function abrir(op) {
+  async function abrir(op) {
     montar();
+    // Antes de mostrar valores, relê o banco: o total do diálogo nunca fica com a "foto" antiga da tela.
+    try {
+      const [dist, movs] = await Promise.all([D.carregarDistribuicao(op.meta.id), D.carregarMovimentos(op.meta.id)]);
+      if (dist?.config) op = { ...op, config: dist.config, fechamentos: dist.fechamentos, abertos: dist.abertos, movs };
+    } catch { /* sem conexão: usa o que a tela já tinha */ }
     const hoje = C.hoje();
     const dias = X.diasEmAberto(op.abertos, hoje).map(d => d.dia);
     st = {
