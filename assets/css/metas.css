@@ -291,3 +291,8 @@
 .metas-card-fech.aberto .metas-barra { height: 8px; }
 @media (max-width: 380px) { .fech-titulo { font-size: .92rem; } }
 @media (prefers-reduced-motion: reduce) { .fech-seta { transition: none; } }
+
+.metas-hora { margin-right: auto; margin-left: 4px; color: var(--mt-muted); font-size: .74rem; }
+#metasAtualizar.girando svg { animation: metas-gira .8s linear infinite; }
+@keyframes metas-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #metasAtualizar.girando svg { animation: none; } }

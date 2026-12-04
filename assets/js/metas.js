@@ -26,6 +26,29 @@
       st.metaId = (visiveis.find(m => m.status === 'ativa') || visiveis[0] || {}).id || null;
     }
     await carregarMeta();
+    st.atualizadoEm = new Date();
+  }
+
+  /* ---------- Atualização automática: a página nunca fica com a "foto" antiga ---------- */
+
+  const horaFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+  const textoHora = () => st.atualizadoEm ? 'Atualizado às ' + horaFmt.format(st.atualizadoEm) : '';
+  const assinatura = () => JSON.stringify([st.metas, st.movs, st.itens, st.lembretes, st.dist && [st.dist.config, st.dist.fechamentos, st.dist.abertos, st.dist.reserva]]);
+  let atualizandoAgora = false, ultimaTentativa = 0;
+
+  /** Relê tudo do banco; só redesenha se algo mudou (sem piscar nem perder o lugar na tela). */
+  async function atualizarSilencioso(forcar = false) {
+    if (atualizandoAgora || !meta() || document.hidden && !forcar) return false;
+    if (!forcar && Date.now() - ultimaTentativa < 15000) return false;
+    atualizandoAgora = true; ultimaTentativa = Date.now();
+    const antes = assinatura();
+    try {
+      await carregarTudo(true);
+      if (assinatura() !== antes) { render(); return true; }
+      const el = $('metasAtualizadoEm'); if (el) el.textContent = textoHora();
+    } catch { /* sem conexão agora: mantém o que está na tela e tenta de novo depois */ }
+    finally { atualizandoAgora = false; }
+    return false;
   }
 
   async function carregarMeta() {
@@ -292,7 +315,7 @@
 
     caixa.innerHTML =
       '<section class="metas-bloco dist-bloco" aria-label="Fechamento financeiro">' +
-        '<div class="metas-bloco-top"><h3>Fechamento financeiro de hoje</h3><button type="button" class="secondary metas-mini" id="distConfig">Configurar ' + p.pct_despesas + '% / ' + p.pct_meta + '%</button></div>' +
+        '<div class="metas-bloco-top"><h3>Fechamento financeiro de hoje</h3><small id="metasAtualizadoEm" class="metas-hora">' + textoHora() + '</small><button type="button" class="secondary metas-mini" id="distConfig">Configurar ' + p.pct_despesas + '% / ' + p.pct_meta + '%</button></div>' +
         (cfg.ativa ? '' : '<p class="metas-aviso">A distribuição está desativada: novos recebimentos não são contabilizados.</p>') +
         '<div class="dist-grade">' +
           celulaDist('Recebido hoje', din(d.recebido), d.qtdAbertos ? d.qtdAbertos + ' ainda sem fechar' : (d.fechado ? 'dia fechado ✓' : 'nenhum recebimento')) +
@@ -711,6 +734,12 @@
   window.addEventListener('resize', () => { const g = $('metasGrafico'); if (g && meta() && Math.abs(g.clientWidth - larguraGrafico) > 24) { larguraGrafico = g.clientWidth; renderGrafico(); } });
   document.addEventListener('click', e => { const id = e.target.dataset?.close; if (id) $(id).close(); });
   window.addEventListener('metas:atualizar', () => atualizar(true));
+  $('metasAtualizar').onclick = async () => {
+    const b = $('metasAtualizar'); b.disabled = true; b.classList.add('girando');
+    const mudou = await atualizarSilencioso(true);
+    b.disabled = false; b.classList.remove('girando');
+    toast(mudou ? 'Dados atualizados.' : 'Já está tudo atualizado.');
+  };
   $('metasNova').onclick = () => abrirFormMeta(null);
   $('metasOlho').onclick = () => D.privacidade.alternar();
   D.privacidade.aoMudar(() => { if (meta()) renderMeta(); else renderOlho(); });
@@ -730,13 +759,17 @@
 
   async function iniciar() {
     const { data: { session } } = await db.auth.getSession();
-    if (!session) { location.href = './?v=20261201b'; return; }
+    if (!session) { location.href = './?v=20261201c'; return; }
     try {
       await carregarTudo(false);
       render();
       if (meta()) comemorarSeHouver(meta());
       verificarLembretes();
-      setInterval(verificarLembretes, 60000);
+      setInterval(() => { verificarLembretes(); atualizarSilencioso(); }, 60000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarSilencioso(true); });   // voltou para a aba: sempre relê
+      window.addEventListener('focus', () => atualizarSilencioso());
+      window.addEventListener('pageshow', e => { if (e.persisted) atualizarSilencioso(true); });
+      window.addEventListener('online', () => atualizarSilencioso(true));
     } catch (e) {
       mostrar($('metasCarregando'), false);
       erroGeral(e.message);
