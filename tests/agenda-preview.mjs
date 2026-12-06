@@ -234,9 +234,9 @@ function abertosDaMeta(metaId) {
   const usados = new Set(records.metas_financeiras_recebimentos.map(r => r.agendamento_id));
   return records.agendamentos
     .filter(a => a.status_pagamento === "pago" && a.status !== "cancelado" && !a.excluido_em && a.valor > 0 && a.pago_em && !usados.has(a.id) && diaSP(a.pago_em) >= cfg.inicio)
-    .map(a => {   // mesma regra da migração: estofados marcados como pagos até 3 dias depois contam no dia do serviço
+    .map(a => {   // mesma regra da migração: serviço marcado como pago até 7 dias depois conta no dia do serviço
       const pagoDia = diaSP(a.pago_em), servicoDia = diaSP(a.inicio_em), atraso = Math.round((Date.parse(pagoDia) - Date.parse(servicoDia)) / 86400000);
-      const dia = a.tipo === "estofados" && atraso > 0 && atraso <= 3 ? servicoDia : pagoDia;
+      const dia = atraso > 0 && atraso <= 7 ? servicoDia : pagoDia;
       return { agendamento_id: a.id, valor: a.valor, recebido_em: a.pago_em, dia, servico_dia: servicoDia, descricao: a.descricao_servico, nome: records.clientes.find(c => c.id === a.cliente_id)?.nome || null, tipo: a.tipo };
     })
     .sort((x, y) => x.recebido_em.localeCompare(y.recebido_em));

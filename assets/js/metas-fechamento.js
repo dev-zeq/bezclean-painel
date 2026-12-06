@@ -75,7 +75,7 @@
           (tardio ? '<small class="mfe-tardio">Marcado como pago em ' + C.mostrarCurta(pagoDia) + '</small>' : '') + '</span><b>' + din(C.centavos(a.valor)) + '</b></li>';
       }).join('') + '</ul>' +
       (r.abertos.some(a => a.recebido_em && C.hoje(new Date(a.recebido_em)) !== a.dia)
-        ? '<p class="md-aviso">Estofados marcados como pagos até 3 dias depois do serviço entram no dia do serviço.</p>' : '') +
+        ? '<p class="md-aviso">Pagamentos marcados até 7 dias depois do serviço entram no dia do serviço.</p>' : '') +
       '<div class="mfe-divisao">' +
         '<div><span>Recebido</span><b>' + din(r.totalAberto) + '</b></div>' +
         '<div><span>Despesas (' + cfg.pct_despesas + '%)</span><b>' + din(X.dividir(r.totalAberto, cfg.pct_despesas).despesas) + '</b></div>' +

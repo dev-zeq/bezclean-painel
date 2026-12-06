@@ -256,33 +256,32 @@ test("migração semeia a regra padrão para o Projeto Câmera 2027 já existent
   await db.exec(await readFile(new URL("../migrations/20261201200000_metas_distribuicao.sql", import.meta.url), "utf8")); // reaplica sem erro
 });
 
-test("dia do recebimento: estofados marcados como pagos até 3 dias depois contam no dia do serviço", async t => {
+test("dia do recebimento: qualquer serviço marcado como pago até 7 dias depois conta no dia do serviço", async t => {
   const { db, como, meta } = await preparar();
   t.after(() => db.close());
-  const ontem = "(now() at time zone 'America/Sao_Paulo')::date - 1";
   const novo = (tipo, diasServico, diasPago, valor) => como(A,
     `insert into agendamentos (tipo, status, status_pagamento, valor, inicio_em, pago_em, descricao_servico)
      values ($1,'concluido','pago',$2, ((now() at time zone 'America/Sao_Paulo')::date + $3::int)::timestamp at time zone 'America/Sao_Paulo' + interval '10 hours',
                                       ((now() at time zone 'America/Sao_Paulo')::date + $4::int)::timestamp at time zone 'America/Sao_Paulo' + interval '11 hours', $5) returning id`,
     [tipo, valor, diasServico, diasPago, tipo + diasServico + ":" + diasPago]);
   await novo("estofados", -1, 0, 237);   // serviço de ontem, marcado hoje  -> ontem
-  await novo("estofados", -3, 0, 100);   // 3 dias de atraso                 -> dia do serviço
-  await novo("estofados", -4, 0, 90);    // 4 dias de atraso                 -> hoje (passou da tolerância)
-  await novo("faxina", -1, 0, 350);      // faxina paga depois               -> hoje
+  await novo("faxina", -1, 0, 350);      // faxina também                    -> ontem
+  await novo("apartamento", -2, 0, 400); // apartamento também               -> anteontem
+  await novo("estofados", -7, 0, 100);   // 7 dias de atraso (limite)        -> dia do serviço
+  await novo("estofados", -8, 0, 90);    // 8 dias: passou da tolerância     -> hoje
   await novo("estofados", 1, 0, 70);     // pago antes do serviço            -> hoje
   await novo("estofados", 0, 0, 60);     // no mesmo dia                     -> hoje
-  const r = await como(A, "select valor::int v, dia::text d, servico_dia::text s, (dia = (now() at time zone 'America/Sao_Paulo')::date)::boolean hoje, (dia = (now() at time zone 'America/Sao_Paulo')::date - 1)::boolean ontem, (dia = (now() at time zone 'America/Sao_Paulo')::date - 3)::boolean tres from metas_recebimentos_abertos($1) order by valor", [meta]);
-  const porValor = Object.fromEntries(r.map(x => [x.v, x]));
-  assert.equal(r.length, 6);
-  assert.equal(porValor[237].ontem, true);
-  assert.equal(porValor[100].tres, true);
-  assert.equal(porValor[90].hoje, true);
-  assert.equal(porValor[350].hoje, true);
-  assert.equal(porValor[70].hoje, true);
-  assert.equal(porValor[60].hoje, true);
-  assert.equal(porValor[237].s, porValor[237].d);           // alocado ao dia do serviço
-  assert.ok(porValor[90].s < porValor[90].d);                // passou da tolerância: dia ≠ dia do serviço (a tela explica com servico_dia)
-  void ontem;
+  const r = await como(A, `select valor::int v, (dia - (now() at time zone 'America/Sao_Paulo')::date) as delta, (servico_dia - (now() at time zone 'America/Sao_Paulo')::date) as delta_servico
+    from metas_recebimentos_abertos($1) order by valor`, [meta]);
+  const por = Object.fromEntries(r.map(x => [x.v, x]));
+  assert.equal(r.length, 7);
+  assert.equal(por[237].delta, -1);
+  assert.equal(por[350].delta, -1);
+  assert.equal(por[400].delta, -2);
+  assert.equal(por[100].delta, -7);
+  assert.equal(por[90].delta, 0); assert.equal(por[90].delta_servico, -8);   // dia ≠ dia do serviço: a tela explica
+  assert.equal(por[70].delta, 0);
+  assert.equal(por[60].delta, 0);
 });
 
 test("fechar o dia do serviço leva o pagamento marcado no dia seguinte; hoje fica só com o que é de hoje", async t => {
