@@ -84,3 +84,9 @@ Havia `status_pagamento` (`pendente`/`parcial`/`pago`) nos atendimentos, mas **n
 
 ### Testes
 `node --test tests/metas-distribuicao.test.cjs supabase/testes/metas-distribuicao.test.mjs` (o segundo precisa de `npm i @electric-sql/pglite`).
+
+### Dia a que o recebimento pertence (migração `20261206100000_metas_recebimentos_dia_do_servico.sql`)
+A equipe **sempre recebe na hora do serviço**, mas às vezes só marca como pago/concluído no dia seguinte. Antes, o dia era o da marcação, então o fechamento do dia do serviço ficava incompleto (caso real de 05/12: 1 serviço marcado no dia e 3, R$ 903, marcados na manhã seguinte, que caíam em 06/12). Regra atual:
+- **Qualquer serviço** (estofados, faxina, apartamento) marcado como pago **até 7 dias depois** do serviço conta no **dia do serviço**.
+- **Pagamento antecipado** (marcado antes do serviço) e marcação com **mais de 7 dias** de atraso ficam no dia da marcação.
+- A data real da marcação (`recebido_em`) continua guardada; o diálogo de fechamento mostra "Marcado como pago em dd/mm" nos itens alocados a outro dia. O corte do início da distribuição continua sendo a data da marcação. Reversão: `metas_recebimentos_dia_rollback.sql`.

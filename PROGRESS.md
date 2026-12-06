@@ -1,5 +1,10 @@
 # Progresso — Painel Bezclean
 
+## Fechamento: recebimento conta no dia do serviço — 06/12/2026
+
+- Caso real: em 05/12 só 1 serviço estava marcado como pago no dia; os outros 3 (R$ 903) foram marcados na manhã de 06/12 e caíam em 06/12, mas a equipe recebe sempre na hora do serviço. Agora qualquer serviço marcado como pago até 7 dias depois conta no dia do serviço (pagamento antecipado e atraso maior seguem a data da marcação). Diálogo de fechamento indica "Marcado como pago em dd/mm". Detalhes em [Metas Financeiras](supabase/metas-financeiras.md).
+- Migração `20261206100000` troca a função `metas_recebimentos_abertos`. **Aguardando aprovação para aplicar em produção.**
+
 ## Metas: dados sempre atualizados — 04/12/2026
 
 - Problema: a página Metas lia o banco só ao abrir e ficava mostrando valores antigos (ex.: R$ 616 em vez de R$ 864 recebidos no dia, porque o 4º pagamento foi marcado como pago depois). O banco estava correto.

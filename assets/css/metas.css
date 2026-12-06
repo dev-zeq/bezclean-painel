@@ -296,3 +296,5 @@
 #metasAtualizar.girando svg { animation: metas-gira .8s linear infinite; }
 @keyframes metas-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #metasAtualizar.girando svg { animation: none; } }
+
+.mfe-lista li small.mfe-tardio { color: var(--mt-warn-fg); font-weight: 700; }

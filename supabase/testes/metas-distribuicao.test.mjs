@@ -45,7 +45,7 @@ async function preparar() {
   await db.exec(base);
   // dado antigo, anterior à migração: pago, mas sem data de recebimento
   await db.exec(`insert into public.agendamentos (owner_id, tipo, status, status_pagamento, valor) values ('${A}','faxina','concluido','pago',500)`);
-  for (const f of ["20261201120000_metas_financeiras", "20261201200000_metas_distribuicao"]) {
+  for (const f of ["20261201120000_metas_financeiras", "20261201200000_metas_distribuicao", "20261206100000_metas_recebimentos_dia_do_servico"]) {
     await db.exec(await readFile(new URL(`../migrations/${f}.sql`, import.meta.url), "utf8"));
   }
   const como = (id, sql, params = []) => db.transaction(async tx => {
@@ -254,4 +254,66 @@ test("migração semeia a regra padrão para o Projeto Câmera 2027 já existent
   assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name='agendamentos' and column_name='pago_em'")).rows[0].n, 0);
   assert.equal((await db.query("select count(*)::int n from pg_tables where tablename like 'metas_financeiras_%' and tablename in ('metas_financeiras_fechamentos','metas_financeiras_reserva')")).rows[0].n, 0);
   await db.exec(await readFile(new URL("../migrations/20261201200000_metas_distribuicao.sql", import.meta.url), "utf8")); // reaplica sem erro
+});
+
+test("dia do recebimento: qualquer serviço marcado como pago até 7 dias depois conta no dia do serviço", async t => {
+  const { db, como, meta } = await preparar();
+  t.after(() => db.close());
+  const novo = (tipo, diasServico, diasPago, valor) => como(A,
+    `insert into agendamentos (tipo, status, status_pagamento, valor, inicio_em, pago_em, descricao_servico)
+     values ($1,'concluido','pago',$2, ((now() at time zone 'America/Sao_Paulo')::date + $3::int)::timestamp at time zone 'America/Sao_Paulo' + interval '10 hours',
+                                      ((now() at time zone 'America/Sao_Paulo')::date + $4::int)::timestamp at time zone 'America/Sao_Paulo' + interval '11 hours', $5) returning id`,
+    [tipo, valor, diasServico, diasPago, tipo + diasServico + ":" + diasPago]);
+  await novo("estofados", -1, 0, 237);   // serviço de ontem, marcado hoje  -> ontem
+  await novo("faxina", -1, 0, 350);      // faxina também                    -> ontem
+  await novo("apartamento", -2, 0, 400); // apartamento também               -> anteontem
+  await novo("estofados", -7, 0, 100);   // 7 dias de atraso (limite)        -> dia do serviço
+  await novo("estofados", -8, 0, 90);    // 8 dias: passou da tolerância     -> hoje
+  await novo("estofados", 1, 0, 70);     // pago antes do serviço            -> hoje
+  await novo("estofados", 0, 0, 60);     // no mesmo dia                     -> hoje
+  const r = await como(A, `select valor::int v, (dia - (now() at time zone 'America/Sao_Paulo')::date) as delta, (servico_dia - (now() at time zone 'America/Sao_Paulo')::date) as delta_servico
+    from metas_recebimentos_abertos($1) order by valor`, [meta]);
+  const por = Object.fromEntries(r.map(x => [x.v, x]));
+  assert.equal(r.length, 7);
+  assert.equal(por[237].delta, -1);
+  assert.equal(por[350].delta, -1);
+  assert.equal(por[400].delta, -2);
+  assert.equal(por[100].delta, -7);
+  assert.equal(por[90].delta, 0); assert.equal(por[90].delta_servico, -8);   // dia ≠ dia do serviço: a tela explica
+  assert.equal(por[70].delta, 0);
+  assert.equal(por[60].delta, 0);
+});
+
+test("fechar o dia do serviço leva o pagamento marcado no dia seguinte; hoje fica só com o que é de hoje", async t => {
+  const { db, como, meta, pagar } = await preparar();
+  t.after(() => db.close());
+  await como(A, `insert into agendamentos (tipo, status, status_pagamento, valor, inicio_em, pago_em)
+    values ('estofados','concluido','pago',189, now() - interval '1 day', now() - interval '1 day'),
+           ('estofados','concluido','pago',903, now() - interval '1 day', now())`);
+  await pagar(A, 500);                                                    // hoje
+  const ontem = (await como(A, "select ((now() at time zone 'America/Sao_Paulo')::date - 1)::text d"))[0].d;
+  const hoje = (await como(A, `select ${hojeSP}::text d`))[0].d;
+  const f1 = (await como(A, "select metas_fechar_dia($1,$2::date) as r", [meta, ontem]))[0].r;
+  assert.equal(f1.total, 1092); assert.equal(f1.recebimentos, 2);        // 189 + 903 no dia do serviço
+  const f2 = (await como(A, "select metas_fechar_dia($1,$2::date) as r", [meta, hoje]))[0].r;
+  assert.equal(f2.total, 500); assert.equal(f2.recebimentos, 1);
+  // a data real do pagamento fica guardada
+  const real = await como(A, "select count(*)::int n from metas_financeiras_recebimentos where dia < (recebido_em at time zone 'America/Sao_Paulo')::date");
+  assert.equal(real[0].n, 1);
+});
+
+test("a regra do dia não deixa contar duas vezes e respeita o início da distribuição", async t => {
+  const { db, como, falha, meta } = await preparar();
+  t.after(() => db.close());
+  await como(A, `insert into agendamentos (tipo, status, status_pagamento, valor, inicio_em, pago_em)
+    values ('estofados','concluido','pago',300, now() - interval '1 day', now())`);
+  const ontem = (await como(A, "select ((now() at time zone 'America/Sao_Paulo')::date - 1)::text d"))[0].d;
+  await como(A, "select metas_fechar_dia($1,$2::date)", [meta, ontem]);
+  await falha(A, "select metas_fechar_dia($1,$2::date)", [meta, ontem], /Nenhum recebimento novo/);
+  assert.equal((await como(A, "select count(*)::int n from metas_recebimentos_abertos($1)", [meta]))[0].n, 0);
+  // pagamento marcado ANTES do início da distribuição continua de fora, mesmo com serviço depois
+  await como(A, "update metas_financeiras_distribuicao set inicio = (now() at time zone 'America/Sao_Paulo')::date + 1 where meta_id=$1", [meta]);
+  await como(A, `insert into agendamentos (tipo, status, status_pagamento, valor, inicio_em, pago_em)
+    values ('estofados','concluido','pago',111, now() + interval '1 day', now())`);
+  assert.equal((await como(A, "select count(*)::int n from metas_recebimentos_abertos($1)", [meta]))[0].n, 0);
 });

@@ -7,7 +7,7 @@
 
   const esc = v => { const n = document.createElement('i'); n.textContent = v == null ? '' : String(v); return n.innerHTML; };
   const din = D.dinheiro;
-  const reaisTexto = c => String(c / 100).replace('.', ',');
+  const reaisTexto = c => { const v = c / 100; return Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ','); };
 
   function montar() {
     if (dialogo) return dialogo;
@@ -68,7 +68,14 @@
     st.valor = sug;
     const manual = r.guardado;
     corpo.innerHTML =
-      '<ul class="mfe-lista">' + r.abertos.map(a => '<li><span>' + esc(a.nome || 'Cliente') + '<small>' + esc(a.descricao || '') + '</small></span><b>' + din(C.centavos(a.valor)) + '</b></li>').join('') + '</ul>' +
+      '<ul class="mfe-lista">' + r.abertos.map(a => {
+        const pagoDia = a.recebido_em ? C.hoje(new Date(a.recebido_em)) : a.dia;
+        const tardio = pagoDia !== a.dia;   // marcado como pago depois do serviço: entra no dia do serviço
+        return '<li><span>' + esc(a.nome || 'Cliente') + '<small>' + esc(a.descricao || '') + '</small>' +
+          (tardio ? '<small class="mfe-tardio">Marcado como pago em ' + C.mostrarCurta(pagoDia) + '</small>' : '') + '</span><b>' + din(C.centavos(a.valor)) + '</b></li>';
+      }).join('') + '</ul>' +
+      (r.abertos.some(a => a.recebido_em && C.hoje(new Date(a.recebido_em)) !== a.dia)
+        ? '<p class="md-aviso">Pagamentos marcados até 7 dias depois do serviço entram no dia do serviço.</p>' : '') +
       '<div class="mfe-divisao">' +
         '<div><span>Recebido</span><b>' + din(r.totalAberto) + '</b></div>' +
         '<div><span>Despesas (' + cfg.pct_despesas + '%)</span><b>' + din(X.dividir(r.totalAberto, cfg.pct_despesas).despesas) + '</b></div>' +
