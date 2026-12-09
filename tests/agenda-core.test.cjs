@@ -133,3 +133,23 @@ assert.deepEqual(A.buildWayNoticePayload("automatico", { nowIso: fixedNow }), {
 });
 
 console.log("agenda-core: ok");
+
+// Cidade do atendimento (etiqueta da semana, para aproveitar a rota)
+const cidade = x => { const c = A.cityOf(x); return c ? c.name + "|" + c.source : null; };
+assert.equal(cidade({ cidade: "Itapema" }), "Itapema|atendimento");
+assert.equal(cidade({ cidade: " balneario camboriu " }), "Balneário Camboriú|atendimento");     // sem acento vira o nome certo
+assert.equal(cidade({ cidade: "Gaspar" }), "Gaspar|atendimento");                               // cidade fora da lista: mantém o nome
+assert.equal(cidade({ endereco: "Av. Atlântica, 100 - Centro, Balneário Camboriú" }), "Balneário Camboriú|endereco");
+assert.equal(cidade({ endereco: "Rua 2000, 50 - Camboriú" }), "Camboriú|endereco");
+assert.equal(cidade({ endereco: "Rua 2500, 80, BC" }), "Balneário Camboriú|endereco");
+assert.equal(cidade({ endereco: "Rua Itajaí, 10 - Blumenau" }), "Blumenau|endereco");          // vale a cidade citada por último
+assert.equal(cidade({ endereco: "Rua da Penha, 10" }), null);                                   // nome de rua não vira cidade
+assert.equal(cidade({ endereco: "Rua 300 - Itapema", clientes: { cidade: "Itajaí" } }), "Itapema|endereco"); // endereço do atendimento vence o cadastro
+assert.equal(cidade({ endereco: "Rua sem cidade, 1", clientes: { cidade: "Itajaí" } }), "Itajaí|cliente");
+assert.equal(cidade({ apartamentos: { edificio: "Ed. Mar", endereco: "Meia Praia, Itapema" } }), "Itapema|endereco");
+assert.equal(cidade({ endereco: "", clientes: null }), null);
+assert.equal(A.cityOf({ cidade: "Balneário Camboriú" }).short, "BC");
+const rota = A.citiesOf([{ cidade: "Itapema" }, { endereco: "Centro, Itapema" }, { cidade: "Itajaí" }, { endereco: "?" }]);
+assert.deepEqual(rota.cities.map(c => c.name + "×" + c.count), ["Itapema×2", "Itajaí×1"]);
+assert.equal(rota.unknown, 1);
+assert.equal(A.cityOf({ cidade: "Itapema" }).hue, A.cityOf({ endereco: "Itapema" }).hue);       // mesma cidade, mesma cor

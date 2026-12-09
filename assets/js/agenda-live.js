@@ -14,13 +14,53 @@ function initializeAgendaChrome() {
   const themeButton = $("themeToggleBtn");
   const updateThemeButton = theme => {
     const dark = theme === "dark";
-    themeButton.innerHTML = BezIcons.get(dark ? "sun" : "moon");
+    themeButton.innerHTML = BezIcons.get(dark ? "sun" : "moon") + "<span>" + (dark ? "Tema claro" : "Tema escuro") + "</span>";
     themeButton.setAttribute("aria-pressed", String(dark));
-    themeButton.setAttribute("aria-label", dark ? "Ativar tema claro" : "Ativar tema escuro");
   };
   updateThemeButton(BezTheme.init());
   BezTheme.onChange(updateThemeButton);
-  themeButton.onclick = () => BezTheme.toggleTheme();
+  themeButton.addEventListener("click", () => BezTheme.toggleTheme());
+
+  initializeAgendaMenu();
+}
+
+/** Menu "⋯" com as opções pouco usadas (bloquear horário, apartamentos, lixeira, tema). */
+function initializeAgendaMenu() {
+  const wrap = $("agendaMore"), button = $("agendaMoreBtn"), menu = $("agendaMoreMenu");
+  button.innerHTML = BezIcons.get("more");
+  menu.querySelectorAll("[data-icon]").forEach(item => {
+    item.innerHTML = BezIcons.get(item.dataset.icon) + "<span>" + item.textContent + "</span>";
+  });
+  const items = () => Array.from(menu.querySelectorAll("[role=menuitem]"));
+  const open = () => { menu.hidden = false; button.setAttribute("aria-expanded", "true"); items()[0]?.focus(); };
+  const close = (focusButton = false) => {
+    if (menu.hidden) return;
+    menu.hidden = true; button.setAttribute("aria-expanded", "false");
+    if (focusButton) button.focus();
+  };
+  button.addEventListener("click", () => (menu.hidden ? open() : close()));
+  // Escolher uma opção fecha o menu; o tema fica aberto para ver a troca acontecer.
+  menu.addEventListener("click", event => { const item = event.target.closest("[role=menuitem]"); if (item && item.id !== "themeToggleBtn") close(); });
+  document.addEventListener("click", event => { if (!wrap.contains(event.target)) close(); });
+  wrap.addEventListener("keydown", event => {
+    if (event.key === "Escape") { close(true); return; }
+    if (menu.hidden || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    const list = items(), i = list.indexOf(document.activeElement);
+    list[(i + (event.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
+  });
+
+  // No celular o menu fica no cabeçalho, ao lado de "Sair"; no computador, ao lado de "Novo agendamento".
+  const home = wrap.parentElement, slot = document.querySelector("header.top #signOutBtn");
+  const mobile = window.matchMedia("(max-width: 768px)");
+  const place = () => {
+    close();
+    if (mobile.matches && slot) slot.before(wrap);
+    else home.prepend(wrap);
+    wrap.classList.toggle("in-header", mobile.matches && !!slot);
+  };
+  place();
+  mobile.addEventListener("change", place);
 }
 
 function renderAgendaChrome(start, end) {
