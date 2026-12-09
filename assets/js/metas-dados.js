@@ -184,6 +184,22 @@
   const desfazerFechamento = fechamentoId =>
     chamarFuncao('metas_desfazer_fechamento', { p_fechamento_id: fechamentoId }, 'Não foi possível desfazer o fechamento.');
 
+  /** Pula a caixinha de um dia: grava tipo 'pulo', valor 0, motivo na observação. Toque repetido não duplica. */
+  async function pularCaixinha(metaId, data, motivo, chave) {
+    try {
+      return await chamarFuncao('metas_pular_caixinha', { p_meta_id: metaId, p_data: data, p_motivo: motivo, p_chave: chave || null }, 'Não foi possível pular a caixinha.');
+    } catch (e) {
+      if (e.codigo === UNICO) return { repetido: true };
+      throw e;
+    }
+  }
+
+  /** O que seria depositado no dia: 50% dos serviços da agenda (só referência). Valores em reais. */
+  async function referenciaCaixinha(data) {
+    const r = await chamarFuncao('metas_caixinha_referencia', { p_data: data }, 'Não foi possível calcular a referência do dia.');
+    return { servicos: Number(r?.servicos || 0), qtd: Number(r?.qtd || 0), referencia: Number(r?.referencia || 0) };
+  }
+
   async function carregarRecebimentos(fechamentoId) {
     const { data, error } = await db().from('metas_financeiras_recebimentos').select('valor,dia,descricao,nome').eq('fechamento_id', fechamentoId).order('recebido_em');
     if (error) throw new Error(mensagemErro(error, 'Não foi possível carregar os recebimentos.'));
@@ -263,6 +279,7 @@
     carregarMetas, carregarMovimentos, carregarItens, carregarLembretes,
     registrar, atualizarMovimento, excluirMovimento, criarMeta, atualizarMeta, salvarItem, excluirItem, salvarLembrete,
     carregarDistribuicao, salvarDistribuicao, fecharDia, confirmarTransferencia, desfazerFechamento, carregarRecebimentos,
+    pularCaixinha, referenciaCaixinha,
     registrarReserva, atualizarReserva, excluirReserva,
     marcosParaComemorar, comemorar, lembretesVistos, marcarLembreteVisto, permissaoNotificacao, pedirNotificacao, notificar
   };

@@ -90,3 +90,14 @@ A equipe **sempre recebe na hora do serviço**, mas às vezes só marca como pag
 - **Qualquer serviço** (estofados, faxina, apartamento) marcado como pago **até 7 dias depois** do serviço conta no **dia do serviço**.
 - **Pagamento antecipado** (marcado antes do serviço) e marcação com **mais de 7 dias** de atraso ficam no dia da marcação.
 - A data real da marcação (`recebido_em`) continua guardada; o diálogo de fechamento mostra "Marcado como pago em dd/mm" nos itens alocados a outro dia. O corte do início da distribuição continua sendo a data da marcação. Reversão: `metas_recebimentos_dia_rollback.sql`.
+
+## Pular caixinha (migração `20261209120000_metas_pular_caixinha.sql`, reversão `metas_pular_caixinha_rollback.sql`)
+
+No diálogo de fechamento diário há o botão **Pular caixinha** (também no detalhe de um dia do calendário, quando a distribuição está ativa). Serve para registrar que, num dia específico, **não** vai ter depósito na meta, e por quê.
+
+- **Registro:** uma linha em `metas_financeiras_movimentacoes` com `tipo = 'pulo'`, `valor = 0`, a data do dia pulado e o **motivo (obrigatório, 3 a 300 caracteres)** em `observacao`. Restrições no banco: pulo sempre com valor 0, com motivo, sem `fechamento_id` e no máximo **um por dia** em cada meta; depósito e retirada continuam exigindo valor > 0.
+- **Função** `metas_pular_caixinha(meta, data, motivo, chave)` (SECURITY INVOKER): valida motivo, dia não futuro, dentro do prazo da meta e ainda não pulado. A chave de idempotência evita duplicar num toque repetido.
+- **Efeito no cálculo:** não soma nada ao guardado. O dia sai do "pendente de transferência" (não cobra mais) e o lembrete das 19h não aparece se hoje foi pulado. No calendário o dia aparece tracejado, como "Caixinha pulada", em vez de vermelho; se houver depósito no mesmo dia, vale o depósito. O plano (meta média, data final, atraso/adiantamento) não muda: pular não perdoa o valor, só registra o motivo.
+- **Referência** `metas_caixinha_referencia(data)`: quanto seria depositado no dia = **50% do valor dos serviços da agenda** naquele dia (atendimentos agendados, confirmados ou concluídos, com valor e não excluídos; ignora provisórios e cancelados e não olha o pagamento). Só aparece na tela, nada é gravado.
+- **Histórico da meta:** bloco "Dias pulados" com todos os dias e motivos. Para corrigir, exclua o pulo ali e pule de novo.
+- Testes: `node --test tests/metas-core.test.cjs tests/metas-distribuicao.test.cjs supabase/testes/metas-pular-caixinha.test.mjs` (o último precisa de `npm i @electric-sql/pglite`).

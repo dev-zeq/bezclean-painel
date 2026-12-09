@@ -10,7 +10,10 @@
 
   const cent = v => C.centavos(v);
   const soma = (lista, f) => lista.reduce((s, x) => s + f(x), 0);
-  const liquido = m => (m.tipo === 'retirada' ? -1 : 1) * cent(m.valor);
+  const liquido = m => (m.tipo === 'pulo' ? 0 : (m.tipo === 'retirada' ? -1 : 1) * cent(m.valor));
+  /** Referência da caixinha: 50% do valor dos serviços do dia (igual a metas_caixinha_referencia no banco). */
+  const PCT_REFERENCIA = 50;
+  const referenciaCaixinha = servicosCentavos => Math.floor((servicosCentavos * PCT_REFERENCIA + 50) / 100);
 
   /** Divide o total entre despesas e meta, igual ao banco: despesas arredondadas, meta = o resto (sem perder centavo). */
   function dividir(totalCentavos, pctDespesas) {
@@ -54,10 +57,12 @@
     const despesas = soma(fd, f => cent(f.valor_despesas)) + divAberto.despesas;
     const meta = soma(fd, f => cent(f.valor_meta)) + divAberto.meta;
     const atribuido = guardadoAtribuido(fechamentos, movs, dia);
+    // Caixinha pulada: o dia fica registrado com motivo e não cobra transferência.
+    const pulado = C.puloDoDia(movs, dia);
     return {
-      dia, recebido, despesas, meta,
+      dia, recebido, despesas, meta, pulado,
       guardado: soma((movs || []).filter(m => m.data === dia), liquido),   // dinheiro que entrou na reserva neste dia
-      pendente: Math.max(0, meta - atribuido),
+      pendente: pulado ? 0 : Math.max(0, meta - atribuido),
       abertos: ab, fechamentos: fd,
       totalAberto, qtdAbertos: ab.length,
       fechado: fd.length > 0 && ab.length === 0,
@@ -142,7 +147,12 @@
     });
   }
 
-  const api = { PADRAO, JANELAS, dividir, validarConfig, configOuPadrao, transferido, pendenteDoFechamento, guardadoAtribuido,
+  /** Dias pulados (mais recentes primeiro), com o motivo. */
+  const diasPulados = movs => (movs || []).filter(m => m && m.tipo === 'pulo')
+    .map(m => ({ id: m.id, dia: m.data, motivo: m.observacao || '' }))
+    .sort((a, b) => (a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0));
+
+  const api = { PADRAO, JANELAS, PCT_REFERENCIA, referenciaCaixinha, diasPulados, dividir, validarConfig, configOuPadrao, transferido, pendenteDoFechamento, guardadoAtribuido,
     resumoDia, resumoPeriodo, pendenteAnterior, periodos, diasEmAberto, saldoDespesas, previsoes };
   root.MetasDistribuicao = api;
   if (typeof module !== 'undefined') module.exports = api;

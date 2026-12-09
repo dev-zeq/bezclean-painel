@@ -98,7 +98,10 @@
 
   /* ---------- Movimentações ---------- */
 
-  const valorMov = m => (m.tipo === 'retirada' ? -1 : 1) * centavos(m.valor);
+  const valorMov = m => (m.tipo === 'pulo' ? 0 : (m.tipo === 'retirada' ? -1 : 1) * centavos(m.valor));
+
+  /** Dia em que a caixinha foi pulada (registro tipo 'pulo', valor 0, motivo na observação), ou null. */
+  const puloDoDia = (movs, dia) => (movs || []).find(m => m && m.tipo === 'pulo' && m.data === dia) || null;
 
   /** Soma líquida por dia (depósitos − retiradas), em centavos. */
   function liquidoPorDia(movs) {
@@ -157,6 +160,7 @@
     const diasDoMes = diasContados(meta, mesRef + '-01', ultimoDiaDoMes(mesRef));
 
     const emDia = acumulado >= planejado;
+    const puladoHoje = !!puloDoDia(lista, dia);
     const metaDeHojeAtingida = liquidoHoje >= diaria || (emDia && contaDia(meta, dia));
     return {
       hoje: dia,
@@ -164,6 +168,7 @@
       planejado, diferenca, emDia,
       metaDiaria: diaria, metaSemanal: diaria * diasPorSemana, metaMensal: diaria * diasDoMes,
       guardadoHoje: liquidoHoje,
+      puladoHoje,
       faltaHoje: Math.max(0, diaria - liquidoHoje),
       metaDeHojeAtingida,
       decorridos, diasRestantes,
@@ -200,6 +205,8 @@
     const diaria = centavos(meta.meta_diaria);
     if (!contaDia(meta, dia)) return { chave: liquido > 0 ? 'extra' : 'fora', liquido };
     if (dia > atual) return { chave: 'futuro', liquido };
+    // Caixinha pulada de propósito (com motivo): não é "sem depósito", desde que nada tenha sido guardado no dia.
+    if (liquido <= 0 && puloDoDia(movs, dia)) return { chave: 'pulado', liquido, motivo: puloDoDia(movs, dia).observacao || '' };
     if (liquido > diaria) return { chave: 'acima', liquido };
     if (liquido === diaria && diaria > 0) return { chave: 'atingida', liquido };
     if (liquido > 0) return { chave: 'parcial', liquido };
@@ -208,7 +215,7 @@
 
   const ROTULOS_SITUACAO = {
     atingida: 'Meta atingida', acima: 'Acima da meta', parcial: 'Parcial', sem: 'Sem depósito',
-    aberto: 'Hoje', futuro: 'Futuro', fora: 'Não contado', extra: 'Depósito extra'
+    aberto: 'Hoje', futuro: 'Futuro', fora: 'Não contado', extra: 'Depósito extra', pulado: 'Caixinha pulada'
   };
 
   /** Semanas (linhas de 7 células) de um mês, começando no domingo. */
@@ -303,7 +310,7 @@
         if (!contaDia(meta, dia)) continue;
         saida.push({ tipo: l.tipo, titulo: meta.nome, texto: 'Meta de hoje: ' + moeda(reais(r.metaDiaria)) + '. ' + (r.emDia ? 'Você está em dia.' : 'Faltam ' + moeda(reais(-r.diferenca)) + ' para o plano.') });
       } else if (l.tipo === 'noite') {
-        if (!contaDia(meta, dia) || r.metaDeHojeAtingida) continue;
+        if (!contaDia(meta, dia) || r.metaDeHojeAtingida || r.puladoHoje) continue;
         saida.push({ tipo: l.tipo, titulo: meta.nome, texto: 'Ainda faltam ' + moeda(reais(r.faltaHoje)) + ' para a meta de hoje.' });
       }
     }
@@ -341,7 +348,7 @@
     centavos, reais, moeda, lerValor,
     dataValida, somarDias, diferencaDias, diaSemana, hoje, mostrarData, mostrarCurta, ultimoDiaDoMes, nomeMes, somarMeses,
     normalizarDias, contaDia, diasContados, dataDoDiaContado, metaDiariaSugerida,
-    liquidoPorDia, acumuladoAte, planejadoAte, resumo, guardadoNaSemana,
+    valorMov, puloDoDia, liquidoPorDia, acumuladoAte, planejadoAte, resumo, guardadoNaSemana,
     situacaoDia, mesCalendario, serieGrafico, marcosAtingidos, marcosNovos, resumoItens, lembretesPendentes,
     validarMeta, validarMovimento
   };

@@ -152,3 +152,23 @@ test('a meta de R$ 350 por dia não muda: compensação por dias fortes continua
   assert.equal(r.diferenca, 110000 - 70000);                          // adiantado
   assert.equal(r.emDia, true);
 });
+
+test('pular caixinha: valor 0 não soma, zera o pendente do dia e lista os dias pulados', () => {
+  const pulo = (data, motivo, id = 'p' + data) => ({ id, tipo: 'pulo', data, valor: 0, observacao: motivo, fechamento_id: null });
+  const fechamentos = [fech('f1', '2026-12-05', 1000)];
+  const movs = [dep('2026-12-04', 350), pulo('2026-12-05', 'Conserto da máquina'), pulo('2026-12-03', 'Feriado')];
+  const r = D.resumoDia(cfg, fechamentos, [], movs, '2026-12-05');
+  assert.equal(r.meta, 65000);
+  assert.equal(r.pendente, 0);
+  assert.equal(r.pulado.observacao, 'Conserto da máquina');
+  assert.equal(r.guardado, 0);
+  // sem o pulo, o mesmo dia cobraria a transferência
+  assert.equal(D.resumoDia(cfg, fechamentos, [], movs.slice(0, 1), '2026-12-05').pendente, 65000);
+  assert.equal(D.pendenteAnterior(cfg, fechamentos, [], movs, '2026-12-09'), 0);
+  assert.equal(D.resumoPeriodo(cfg, fechamentos, [], movs, '2026-12-01', '2026-12-07').guardado, 35000);
+  assert.deepEqual(D.diasPulados(movs).map(x => [x.dia, x.motivo]), [['2026-12-05', 'Conserto da máquina'], ['2026-12-03', 'Feriado']]);
+  // referência: 50% dos serviços do dia, arredondada ao centavo como no banco
+  assert.equal(D.referenciaCaixinha(98901), 49451);
+  assert.equal(D.referenciaCaixinha(100000), 50000);
+  assert.equal(D.referenciaCaixinha(0), 0);
+});

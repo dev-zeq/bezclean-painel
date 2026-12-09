@@ -246,3 +246,24 @@ test('validações do formulário', () => {
   assert.ok(M.validarMovimento({ valor: '0', data: '2026-12-01' }, '2026-12-01').erro);
   assert.ok(M.validarMovimento({ valor: '10', data: '2026-12-02' }, '2026-12-01').erro);
 });
+
+test('caixinha pulada: não soma, aparece no calendário e silencia a cobrança da noite', () => {
+  const C = require('../assets/js/metas-core.js');
+  const meta = { id: 'm', nome: 'Câmera', status: 'ativa', valor_total: 35000, meta_diaria: 350, saldo_inicial: 0, data_inicio: '2026-12-01', data_fim: '2027-03-10', dias_semana: [0, 1, 2, 3, 4, 5, 6] };
+  const movs = [{ tipo: 'deposito', data: '2026-12-02', valor: 350 }, { tipo: 'pulo', data: '2026-12-03', valor: 0, observacao: 'Feriado' }, { tipo: 'pulo', data: '2026-12-09', valor: 0, observacao: 'Aluguel' }];
+  const r = C.resumo(meta, movs, '2026-12-09');
+  assert.equal(r.acumulado, 35000);
+  assert.equal(r.guardadoHoje, 0);
+  assert.equal(r.puladoHoje, true);
+  assert.equal(r.metaDeHojeAtingida, false);
+  const s = C.situacaoDia(meta, movs, '2026-12-03', '2026-12-09');
+  assert.equal(s.chave, 'pulado'); assert.equal(s.motivo, 'Feriado');
+  assert.equal(C.situacaoDia(meta, movs, '2026-12-04', '2026-12-09').chave, 'sem');
+  assert.equal(C.ROTULOS_SITUACAO.pulado, 'Caixinha pulada');
+  // dia pulado mas com depósito: vale o depósito
+  assert.equal(C.situacaoDia(meta, [...movs, { tipo: 'deposito', data: '2026-12-03', valor: 100 }], '2026-12-03', '2026-12-09').chave, 'parcial');
+  const lembretes = [{ tipo: 'noite', hora: '19:00', ativo: true }];
+  const noite = new Date('2026-12-09T22:30:00Z'); // 19:30 em São Paulo
+  assert.equal(C.lembretesPendentes(meta, movs, lembretes, {}, noite).length, 0);
+  assert.equal(C.lembretesPendentes(meta, movs.slice(0, 2), lembretes, {}, noite).length, 1);
+});

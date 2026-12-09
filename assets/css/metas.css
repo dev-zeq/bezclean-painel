@@ -100,6 +100,7 @@
 .metas-dia.acima { color: var(--mt-up-fg); background: var(--mt-up-bg); }
 .metas-dia.extra { color: var(--mt-up-fg); background: var(--mt-idle-bg); }
 .metas-dia.fora { opacity: .55; }
+.metas-dia.pulado { color: var(--mt-idle-fg); background: repeating-linear-gradient(135deg, var(--mt-idle-bg) 0 6px, var(--mt-surface) 6px 12px); border-color: var(--mt-idle-fg); border-style: dashed; }
 .metas-dia.aberto { color: var(--mt-ink); background: var(--mt-surface); border-color: var(--mt-blue); }
 .metas-dia.hoje { border-color: var(--mt-blue); }
 .metas-dia[aria-pressed="true"] { outline: 3px solid var(--mt-navy); outline-offset: 1px; }
@@ -298,3 +299,15 @@
 @media (prefers-reduced-motion: reduce) { #metasAtualizar.girando svg { animation: none; } }
 
 .mfe-lista li small.mfe-tardio { color: var(--mt-warn-fg); font-weight: 700; }
+
+/* Pular caixinha */
+.metas-chaves .chave-pulado::before { background: repeating-linear-gradient(135deg, var(--mt-idle-bg) 0 3px, var(--mt-surface) 3px 6px) !important; border: 1px dashed var(--mt-idle-fg); }
+.mfe-pulado { margin: 10px 0; padding: 10px 12px; color: var(--mt-warn-fg); background: var(--mt-warn-bg); border-radius: 10px; font-size: .88rem; }
+.mfe-ref { display: grid; gap: 2px; margin: 12px 0; padding: 12px 14px; background: var(--mt-idle-bg); border-radius: 12px; }
+.mfe-ref span, .mfe-ref small { color: var(--mt-muted); font-size: .8rem; }
+.mfe-ref b { font-size: 1.25rem; }
+.metas-dialog textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.metas-dialog .actions .mfe-pular { margin-right: auto; }
+.metas-valor.zero { color: var(--mt-idle-fg); }
+.metas-pulados { margin-bottom: 14px; }
+.metas-pulados h4, #metasHistorico > h4 { margin: 4px 0 8px; font-size: .9rem; }
