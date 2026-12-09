@@ -181,6 +181,50 @@
   border-bottom: 1px solid var(--bz-border-strong);
 }
 
+/* Cabeçalho do período é um botão: toca para recolher/expandir */
+button.period-header {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--bz-border-strong);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.period-header:hover {
+  background: var(--bz-surface-hover, var(--bz-surface-alt));
+}
+
+.period-column.is-collapsed .period-header {
+  border-bottom: 0;
+}
+
+.period-title > span {
+  display: grid;
+  gap: 1px;
+}
+
+.period-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.period-chevron {
+  flex: none;
+  color: var(--bz-muted);
+  transition: transform 0.18s ease;
+}
+
+.period-column.is-collapsed .period-chevron {
+  transform: rotate(-90deg);
+}
+
+.period-list[hidden] {
+  display: none;
+}
+
 .period-title {
   display: flex;
   align-items: center;
@@ -443,39 +487,6 @@ button.appt-card:hover {
   font-size: 0.74rem;
   font-weight: 750;
   color: var(--bz-blue);
-}
-
-/* Linha de intervalo livre dentro do período */
-.free-gap-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: var(--touch-min);
-  padding: 9px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--bz-success-border);
-  background: var(--bz-success-tint);
-  color: var(--bz-success);
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-align: left;
-}
-
-.free-gap-row:hover {
-  background: var(--bz-success-soft);
-  border-style: solid;
-}
-
-.free-gap-cta {
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--bz-surface);
-  border: 1px solid var(--bz-success-border);
-  font-size: 0.76rem;
-  font-weight: 800;
-  white-space: nowrap;
 }
 
 /* ==========================================================================

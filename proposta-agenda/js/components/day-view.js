@@ -41,7 +41,6 @@
         wayBadge = '<span class="badge-chip way-card-badge is-paused">Aviso pausado</span>';
       }
     }
-    const addrShort = ev.endereco ? ev.endereco.split("—")[0].trim() : "Endereço a informar";
     const valueText = Number(ev.valor) ? T.formatMoney(ev.valor) : "Valor a definir";
 
     return (
@@ -61,59 +60,50 @@
         "</div>" +
         '<p class="appt-service">' + S.esc(ev.descricao_servico || "Serviço não detalhado") + "</p>" +
         '<div class="appt-meta-line">' +
-          "<span>" + S.esc(addrShort) + "</span>" +
+          S.cityChip(S.cityOfEvent(ev)) +
           "<span>Toque para ver detalhes</span>" +
         "</div>" +
       "</button>"
     );
   }
 
-  function renderFreeGapRow(win, key, S) {
+  function buildPeriodSequence(entries, carryOverHtml, S) {
+    return (carryOverHtml || "") + entries.slice().sort((a, b) => a.startMin - b.startMin).map(entry => renderEventCard(entry, S)).join("");
+  }
+
+  /** Período (Manhã/Tarde): o cabeçalho é um botão que recolhe/expande a lista. */
+  function periodColumn(S, id, icon, title, hours, pillClass, pill, listHtml, emptyText, collapsed) {
     return (
-      '<button type="button" class="free-gap-row" data-slot-key="' + S.esc(key) + '" data-slot-start="' + S.esc(win.startText) + '" data-slot-dur="' + win.durationMin + '" data-slot-period="' + S.esc(win.period) + '">' +
-        '<span class="tnum">' + S.esc(win.startText) + "–" + S.esc(win.endText) + " livre (" + S.esc(win.durationLabel) + ")</span>" +
-        '<span class="free-gap-cta">+ Agendar</span>' +
-      "</button>"
+      '<section class="period-column' + (collapsed ? " is-collapsed" : "") + '" data-period="' + id + '">' +
+        '<button type="button" class="period-header period-toggle" aria-expanded="' + !collapsed + '" aria-controls="periodList-' + id + '">' +
+          '<span class="period-title">' + I.get(icon) + "<span><h3>" + title + "</h3><span>" + hours + "</span></span></span>" +
+          '<span class="period-right">' +
+            '<span class="period-pill ' + pillClass + '">' + S.esc(pill) + "</span>" +
+            '<svg class="period-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
+          "</span>" +
+        "</button>" +
+        '<div class="period-list" id="periodList-' + id + '"' + (collapsed ? " hidden" : "") + ">" +
+          (listHtml || '<p class="appt-service">' + emptyText + "</p>") +
+        "</div>" +
+      "</section>"
     );
   }
 
-  function buildPeriodSequence(entries, windows, periodStart, periodEnd, key, S, carryOverHtml) {
-    const items = [];
-    entries.forEach(entry => {
-      items.push({ sortMin: entry.startMin, html: renderEventCard(entry, S) });
-    });
-
-    windows.forEach(w => {
-      const s = Math.max(periodStart, w.startMin);
-      const e = Math.min(periodEnd, w.endMin);
-      if (e - s < 30) return;
-      const clipped = {
-        startMin: s,
-        endMin: e,
-        startText: T.minutesToHhmm(s),
-        endText: T.minutesToHhmm(e),
-        durationMin: e - s,
-        durationLabel: T.formatDuration(e - s),
-        period: periodStart < T.NOON_MIN ? "manha" : "tarde"
-      };
-      items.push({ sortMin: s, html: renderFreeGapRow(clipped, key, S) });
-    });
-
-    items.sort((a, b) => a.sortMin - b.sortMin);
-    return (carryOverHtml || "") + items.map(i => i.html).join("");
-  }
+  // Escolha manual de recolher/expandir, por dia e período, enquanto a página estiver aberta.
+  const escolhas = new Map();
 
   /**
    * @component DayView
    * @props { date: Date, events: Array<Appointment>, blocks: Array<Block> }
    * @actions {
-   *   onSelectEvent(eventId),
-   *   onSelectSlot(dateKey, startTime, durationMin, period)
+   *   onSelectEvent(eventId)
    * }
+   * Hoje, a partir do meio-dia, a Manhã já passou: aparece recolhida (toque no cabeçalho para ver).
    */
   UI.DayView = {
     render: function (el, props, actions) {
       const S = UI.shared;
+      const now = props.now || new Date();
       const date = props.date || new Date();
       const key = T.dateKey(date);
       const split = T.daySplitForRender(props.events, props.blocks, date);
@@ -127,15 +117,7 @@
         ? morningActiveCount + " atendimento" + (morningActiveCount > 1 ? "s" : "")
         : morningBlocksCount ? "Bloqueado" : "Manhã livre";
 
-      const morningHtml = buildPeriodSequence(
-        split.morning,
-        windows,
-        T.WORK_START_MIN,
-        T.NOON_MIN,
-        key,
-        S,
-        ""
-      );
+      const morningHtml = buildPeriodSequence(split.morning, "", S);
 
       // Tarde (12h–18h) — mostra carryover se algum compromisso da manhã passou de 12:00
       const afternoonActiveCount = split.afternoon.filter(e => e.kind === "event" && e.active).length;
@@ -160,46 +142,36 @@
         afternoonPill = "Com bloqueio";
       }
 
-      const afternoonHtml = buildPeriodSequence(
-        split.afternoon,
-        windows,
-        T.NOON_MIN,
-        T.WORK_END_MIN,
-        key,
-        S,
-        carryHtml
-      );
+      const afternoonHtml = buildPeriodSequence(split.afternoon, carryHtml, S);
+
+      // Manhã recolhida automaticamente quando é hoje e já passou do meio-dia (a escolha manual vale mais).
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const morningPast = key === T.dateKey(now) && nowMin >= T.NOON_MIN;
+      const collapsed = id => (escolhas.has(key + "|" + id) ? !escolhas.get(key + "|" + id) : id === "manha" && morningPast);
 
       el.innerHTML =
         '<div class="day-shell">' +
           '<div class="day-periods">' +
-            '<section class="period-column">' +
-              '<header class="period-header">' +
-                '<div class="period-title">' + I.get("sun") + "<div><h3>Manhã</h3><span>08:00 – 12:00</span></div></div>" +
-                '<span class="period-pill ' + (morningFree && !morningActiveCount ? "is-free" : "is-busy") + '">' + S.esc(morningPill) + "</span>" +
-              "</header>" +
-              '<div class="period-list">' + (morningHtml || '<p class="appt-service">Sem horários livres pela manhã.</p>') + "</div>" +
-            "</section>" +
-            '<section class="period-column">' +
-              '<header class="period-header">' +
-                '<div class="period-title">' + I.get("sunset") + "<div><h3>Tarde</h3><span>12:00 – 18:00</span></div></div>" +
-                '<span class="period-pill ' + (afternoonFree && !afternoonActiveCount ? "is-free" : "is-busy") + '">' + S.esc(afternoonPill) + "</span>" +
-              "</header>" +
-              '<div class="period-list">' + (afternoonHtml || '<p class="appt-service">Sem horários livres à tarde.</p>') + "</div>" +
-            "</section>" +
+            periodColumn(S, "manha", "sun", "Manhã", "08:00 – 12:00", morningFree && !morningActiveCount ? "is-free" : "is-busy", morningPill,
+              morningHtml, "Nenhum atendimento pela manhã.", collapsed("manha")) +
+            periodColumn(S, "tarde", "sunset", "Tarde", "12:00 – 18:00", afternoonFree && !afternoonActiveCount ? "is-free" : "is-busy", afternoonPill,
+              afternoonHtml, "Nenhum atendimento à tarde.", collapsed("tarde")) +
           "</div>" +
         "</div>";
 
       el.querySelectorAll("[data-event-id]").forEach(btn => {
         btn.onclick = () => actions.onSelectEvent && actions.onSelectEvent(btn.dataset.eventId);
       });
-      el.querySelectorAll("[data-slot-key]").forEach(btn => {
-        btn.onclick = () => actions.onSelectSlot && actions.onSelectSlot(
-          btn.dataset.slotKey,
-          btn.dataset.slotStart,
-          Number(btn.dataset.slotDur) || 120,
-          btn.dataset.slotPeriod
-        );
+      el.querySelectorAll(".period-toggle").forEach(btn => {
+        btn.onclick = () => {
+          const col = btn.closest("[data-period]");
+          const list = col.querySelector(".period-list");
+          const abrir = list.hidden;
+          list.hidden = !abrir;
+          col.classList.toggle("is-collapsed", !abrir);
+          btn.setAttribute("aria-expanded", String(abrir));
+          escolhas.set(key + "|" + col.dataset.period, abrir);
+        };
       });
     }
   };

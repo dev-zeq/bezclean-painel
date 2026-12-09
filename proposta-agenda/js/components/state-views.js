@@ -85,7 +85,17 @@
     );
   }
 
+  /** Etiqueta de cidade: bolinha colorida (cor fixa por cidade) + nome curto. city vem de AgendaCore.cityOf. */
+  function cityChip(city, extraText) {
+    if (!city) return '<span class="city-chip is-unknown" title="Sem cidade: escreva a cidade no fim do endereço do agendamento">Sem cidade</span>';
+    return '<span class="city-chip" style="--city-h:' + Number(city.hue) + '" title="' + esc(city.name) + '">' +
+      '<i aria-hidden="true"></i>' + esc(city.short) + (extraText ? "<small>" + esc(extraText) + "</small>" : "") + "</span>";
+  }
+  const cityOfEvent = ev => (root.AgendaCore && root.AgendaCore.cityOf ? root.AgendaCore.cityOf(ev) : null);
+
   UI.shared = {
+    cityChip: cityChip,
+    cityOfEvent: cityOfEvent,
     esc: esc,
     phoneDigits: phoneDigits,
     whatsappUrl: whatsappUrl,
