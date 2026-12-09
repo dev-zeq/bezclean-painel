@@ -93,6 +93,8 @@ A equipe **sempre recebe na hora do serviço**, mas às vezes só marca como pag
 
 ## Pular caixinha (migração `20261209120000_metas_pular_caixinha.sql`, reversão `metas_pular_caixinha_rollback.sql`)
 
+**Ativação:** migração aplicada no projeto do painel (`qunaqtxadifmwbmycqum`) em 09/12/2026 pelo SQL Editor; `metas_caixinha_referencia` conferida. Falta publicar o frontend.
+
 No diálogo de fechamento diário há o botão **Pular caixinha** (também no detalhe de um dia do calendário, quando a distribuição está ativa). Serve para registrar que, num dia específico, **não** vai ter depósito na meta, e por quê.
 
 - **Registro:** uma linha em `metas_financeiras_movimentacoes` com `tipo = 'pulo'`, `valor = 0`, a data do dia pulado e o **motivo (obrigatório, 3 a 300 caracteres)** em `observacao`. Restrições no banco: pulo sempre com valor 0, com motivo, sem `fechamento_id` e no máximo **um por dia** em cada meta; depósito e retirada continuam exigindo valor > 0.
