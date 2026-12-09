@@ -4,6 +4,14 @@
   const T = root.BezTime;
   const I = root.BezIcons;
   const UI = (root.BezAgendaUI = root.BezAgendaUI || {});
+  const Core = root.AgendaCore;
+
+  /** Etiqueta de cidade: bolinha colorida (cor fixa por cidade) + nome curto. */
+  function cityChip(S, city, extraText) {
+    if (!city) return '<span class="city-chip is-unknown" title="Sem cidade: escreva a cidade no endereço do agendamento">Sem cidade</span>';
+    return '<span class="city-chip" style="--city-h:' + Number(city.hue) + '" title="' + S.esc(city.name) + '">' +
+      '<i aria-hidden="true"></i>' + S.esc(city.short) + (extraText ? '<small>' + S.esc(extraText) + "</small>" : "") + "</span>";
+  }
 
   /**
    * @component WeekView
@@ -30,6 +38,7 @@
         const windows = T.computeFreeWindows(events, blocks, d);
         const activeEvents = split.allItems.filter(e => e.kind === "event" && e.active);
         const activeCount = activeEvents.length;
+        const route = Core && Core.citiesOf ? Core.citiesOf(activeEvents.map(e => e.item)) : null;
         const expected = activeEvents.reduce((sum, e) => sum + (Number(e.item.valor) || 0), 0);
         const morningBusy = split.morning.some(e => e.active);
         const afternoonBusy = split.afternoon.some(e => e.active) || split.noonCarryOver.length > 0;
@@ -43,6 +52,7 @@
           expected: expected,
           morningBusy: morningBusy,
           afternoonBusy: afternoonBusy,
+          route: route,
           isToday: key === todayKey,
           isSunday: d.getDay() === 0,
           isPast: key < todayKey
@@ -92,10 +102,19 @@
                 '<span class="week-ev-time tnum"><span>' + S.esc(timeLabel) + "</span>" + noonTag + "</span>" +
                 '<span class="week-ev-title">' + S.esc(T.eventTitle(ev)) + "</span>" +
                 '<span class="week-ev-sub">' + S.esc(T.TYPES[type].short + airTag) + "</span>" +
+                (Core && Core.cityOf ? cityChip(S, Core.cityOf(ev)) : "") +
               "</button>"
             );
           })
           .join("");
+
+        // Resumo da rota do dia: para encaixar novos atendimentos perto de onde a equipe já vai estar.
+        const routeHtml = day.route && (day.route.cities.length || day.route.unknown)
+          ? '<div class="week-day-route" aria-label="Cidades do dia">' +
+              day.route.cities.map(c => cityChip(S, c, c.count > 1 ? "×" + c.count : "")).join("") +
+              (day.route.unknown ? '<span class="city-chip is-unknown">' + day.route.unknown + " sem cidade</span>" : "") +
+            "</div>"
+          : "";
 
         const freeBtns = day.windows.slice(0, 2).map(w => (
           '<button type="button" class="week-free-btn tnum" data-slot-key="' + S.esc(day.key) + '" data-slot-start="' + S.esc(w.startText) + '" data-slot-dur="' + Math.min(120, w.durationMin) + '" data-slot-period="' + S.esc(w.period) + '">' +
@@ -109,6 +128,7 @@
               '<span class="week-day-head-left"><span>' + S.esc(day.weekdayShort) + '</span><b class="tnum">' + day.date.getDate() + "</b></span>" +
               '<span class="week-day-count">' + (day.activeCount ? day.activeCount + " atend." : "Livre") + "</span>" +
             "</button>" +
+            routeHtml +
             S.miniOccupancyBar(events, blocks, day.date) +
             '<div class="week-events-list">' +
               (listItems || '<span class="week-ev-sub" style="padding:6px 2px">Sem atendimentos</span>') +

@@ -69,7 +69,13 @@ const records = {
     created("apartamento-reserva", tomorrow, "11:30", "13:00", { tipo: "apartamento", apartamento_id: apartment.id, cliente_id: null }),
     created("cancelado-teste", today, "16:00", "17:00", { status: "cancelado" }),
     created("lixeira-teste", today, "17:00", "18:00", { excluido_em: slot(today, "18:00") }),
-    created("1b4e28ba-2fa1-41d2-883f-0016d3cca427", today, "07:00", "08:00", { tipo: "estofados", descricao_servico: "Sofá de teste" })
+    created("1b4e28ba-2fa1-41d2-883f-0016d3cca427", today, "07:00", "08:00", { tipo: "estofados", descricao_servico: "Sofá de teste" }),
+    // Cidades variadas na semana, para ver as etiquetas de rota
+    created("rota-bc", shift(1), "08:00", "10:00", { tipo: "estofados", descricao_servico: "Sofá 3 lugares", endereco: "Av. Atlântica, 100 - Centro, Balneário Camboriú", valor: 320 }),
+    created("rota-bc-2", shift(1), "14:00", "16:00", { tipo: "estofados", descricao_servico: "Colchão casal", endereco: "Rua 2500, 80, BC", valor: 250 }),
+    created("rota-itajai", shift(2), "09:00", "11:00", { tipo: "faxina", endereco: "Rua Hercílio Luz, 50 - Itajaí", valor: 280 }),
+    created("rota-sem", shift(2), "14:00", "15:30", { tipo: "estofados", descricao_servico: "Poltrona", endereco: "Rua das Flores, 12", cliente_id: null, valor: 150 }),
+    created("rota-camboriu", shift(3), "10:00", "12:00", { tipo: "estofados", descricao_servico: "Sofá retrátil", cidade: "Camboriú", valor: 380 })
   ],
   bloqueios_agenda: [{ id: "bloqueio-teste", inicio_em: slot(today, "14:00"), fim_em: slot(today, "15:00"), motivo: "Compromisso de teste" }],
   clientes: [client], apartamentos: [apartment], agendamento_itens: [],

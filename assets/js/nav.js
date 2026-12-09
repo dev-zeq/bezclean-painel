@@ -46,7 +46,7 @@
 
   header.className = "top";
   header.innerHTML =
-    `<div class="brand"><img src="https://bezclean.com.br/imagens/LOGO.png" alt="Bez Clean"><div><b>Bez Clean</b><small>Painel operacional</small></div></div>` +
+    `<div class="brand"><img src="https://bezclean.com.br/imagens/LOGO.png" alt="Bez Clean"></div>` +
     `<nav class="main-nav" aria-label="Navegação principal">${desktop.map(item => `<a href="${withVersion(item.href)}"${current(item)}>${item.label}</a>`).join("")}</nav>` +
     (showHeaderTheme ? `<button id="themeToggleBtn" class="nav-theme-btn" type="button" aria-pressed="false" aria-label="Ativar tema escuro"></button>` : "") +
     `<button id="signOutBtn" class="nav-signout" type="button">Sair</button>`;

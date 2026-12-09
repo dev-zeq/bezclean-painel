@@ -203,7 +203,92 @@
     throw new Error("Modo de aviso inválido.");
   }
 
+  /* ---------- Cidade do atendimento (para planejar a rota da semana) ---------- */
+
+  // Cidades da região, na ordem de busca: "Balneário Camboriú" antes de "Camboriú".
+  // Nomes de rua comuns (São José, Celso Ramos…) ficam de fora para não adivinhar errado.
+  const CITIES = [
+    { name: "Balneário Camboriú", short: "BC", hue: 212, re: /balneario\s+cambori|bal\.?\s*cambori|\bb\.\s*cambori|\bbc\b/ },
+    { name: "Camboriú", short: "Camboriú", hue: 272, re: /cambori/ },
+    { name: "Itajaí", short: "Itajaí", hue: 28, re: /itajai/ },
+    { name: "Itapema", short: "Itapema", hue: 158, re: /itapema/ },
+    { name: "Porto Belo", short: "Porto Belo", hue: 330, re: /porto\s+belo/ },
+    { name: "Bombinhas", short: "Bombinhas", hue: 188, re: /bombinhas/ },
+    { name: "Navegantes", short: "Navegantes", hue: 48, re: /navegantes/ },
+    { name: "Tijucas", short: "Tijucas", hue: 0, re: /tijucas/ },
+    { name: "Balneário Piçarras", short: "Piçarras", hue: 100, re: /picarras/ },
+    { name: "Penha", short: "Penha", hue: 300, re: /(^|[,\-–—·/]\s*)penha\s*($|[,\-–—·/(])/ },
+    { name: "Brusque", short: "Brusque", hue: 240, re: /brusque/ },
+    { name: "Blumenau", short: "Blumenau", hue: 120, re: /blumenau/ },
+    { name: "Florianópolis", short: "Florianópolis", hue: 350, re: /florianopolis|\bfloripa\b/ }
+  ];
+  const plain = text => String(text == null ? "" : text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  /**
+   * Cidade conhecida citada num texto (endereço, bairro…), ou null. Endereço termina na cidade, então vale a
+   * citada por último ("Rua Itajaí, 10 - Blumenau" = Blumenau). Empate: a primeira da lista (BC antes de Camboriú).
+   */
+  function detectCity(text) {
+    const t = plain(text);
+    if (!t.trim()) return null;
+    let best = null, bestEnd = -1;
+    for (const c of CITIES) {
+      const re = new RegExp(c.re.source, "g");
+      let m, end = -1;
+      while ((m = re.exec(t))) { end = m.index + m[0].length; if (!m[0].length) re.lastIndex++; }
+      if (end > bestEnd) { best = c; bestEnd = end; }
+    }
+    return best;
+  }
+
+  /** Nome livre (cidade de fora da lista) com cor estável derivada do próprio nome. */
+  function freeCity(name) {
+    const clean = String(name).trim().replace(/\s+/g, " ");
+    let h = 0;
+    for (const ch of plain(clean)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return { name: clean, short: clean, hue: h };
+  }
+
+  /**
+   * Cidade do atendimento, do mais específico ao mais geral: campo cidade do atendimento → cidade escrita no
+   * endereço do atendimento → cidade do cadastro do cliente → endereço do cliente ou do apartamento.
+   * Devolve { name, short, hue, source } ou null.
+   */
+  function cityOf(ev) {
+    if (!ev) return null;
+    const cli = ev.clientes || {}, apt = ev.apartamentos || {};
+    const has = v => v != null && String(v).trim() !== "";
+    const steps = [
+      ["atendimento", ev.cidade, true],
+      ["endereco", [ev.endereco, ev.bairro].filter(has).join(", "), false],
+      ["cliente", cli.cidade, true],
+      ["endereco", [cli.endereco, cli.bairro].filter(has).join(", "), false],
+      ["endereco", [apt.endereco, apt.edificio].filter(has).join(", "), false]
+    ];
+    for (const [source, value, typed] of steps) {
+      if (!has(value)) continue;
+      const found = detectCity(value) || (typed ? freeCity(value) : null);
+      if (found) return Object.assign({}, found, { source: source });
+    }
+    return null;
+  }
+
+  /** Cidades de uma lista de atendimentos, na ordem em que aparecem, com quantidade. */
+  function citiesOf(events) {
+    const map = new Map();
+    let unknown = 0;
+    for (const ev of events || []) {
+      const c = cityOf(ev);
+      if (!c) { unknown++; continue; }
+      const item = map.get(c.name) || Object.assign({}, c, { count: 0 });
+      item.count++;
+      map.set(c.name, item);
+    }
+    return { cities: Array.from(map.values()), unknown: unknown };
+  }
+
   return {
+    CITIES: CITIES, detectCity: detectCity, cityOf: cityOf, citiesOf: citiesOf,
     TYPES: TYPES, STATUS: STATUS, PERIODS: PERIODS, HALVES: HALVES, CLEANING_TYPES: CLEANING_TYPES, AIRBNB_CLEANING: AIRBNB_CLEANING, isAirbnb: isAirbnb,
     dateKey: dateKey, hhmm: hhmm, addDays: addDays, minutes: minutes, typeOf: typeOf, isActive: isActive, title: title,
     periodOf: periodOf, range: range, overlaps: overlaps, halvesOf: halvesOf, dayBuckets: dayBuckets, isFree: isFree,

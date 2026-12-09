@@ -8,14 +8,13 @@ let agendaEvents = [], agendaBlocks = [], apartments = [], appointmentType = "es
 
 /* ---------- Visões ---------- */
 
+// O painel sempre abre no dia de hoje (visão Dia). Semana e Mês continuam a um toque.
 function initialAgendaMode() {
-  try { const saved = localStorage.getItem("bz-agenda-modo"); if (["month", "week", "day"].includes(saved)) return saved; } catch (error) {}
-  return window.matchMedia("(max-width:640px)").matches ? "week" : "month";
+  return "day";
 }
 
 function setAgendaMode(mode) {
   calendarMode = mode;
-  try { localStorage.setItem("bz-agenda-modo", mode); } catch (error) {}
   selectedMonthDay = dateKey(currentDate);
   loadAgenda();
 }
@@ -27,7 +26,7 @@ async function loadAgenda() {
 
   try {
     const [events, blocks] = await Promise.all([
-      db.from("agendamentos").select("id,tipo,status,inicio_em,fim_em,descricao_servico,valor,endereco,cidade,bairro,lembrete_caminho_modo,lembrete_caminho_novo_horario,lembrete_caminho_observacao,lembrete_caminho_status,lembrete_caminho_enviado_em,clientes(nome,telefone),apartamentos(nome,edificio,airbnb,contato_telefone)").is("excluido_em", null).lt("inicio_em", end.toISOString()).gt("fim_em", start.toISOString()).order("inicio_em"),
+      db.from("agendamentos").select("id,tipo,status,inicio_em,fim_em,descricao_servico,valor,endereco,cidade,bairro,lembrete_caminho_modo,lembrete_caminho_novo_horario,lembrete_caminho_observacao,lembrete_caminho_status,lembrete_caminho_enviado_em,clientes(nome,telefone,cidade,endereco),apartamentos(nome,edificio,airbnb,contato_telefone,endereco)").is("excluido_em", null).lt("inicio_em", end.toISOString()).gt("fim_em", start.toISOString()).order("inicio_em"),
       db.from("bloqueios_agenda").select("id,inicio_em,fim_em,motivo").lt("inicio_em", end.toISOString()).gt("fim_em", start.toISOString()).order("inicio_em")
     ]);
     if (request !== agendaRequest) return;
