@@ -242,6 +242,12 @@ function abertosDaMeta(metaId) {
     .sort((x, y) => x.recebido_em.localeCompare(y.recebido_em));
 }
 const cent = n => Math.round(Number(n) * 100) / 100;
+// Mesma regra de metas_caixinha_referencia: 50% dos serviços do dia (agendados, confirmados, concluídos).
+function referenciaCaixinha(dia) {
+  const lista = records.agendamentos.filter(x => diaSP(x.inicio_em) === dia && ["agendado", "confirmado", "concluido"].includes(x.status) && !x.excluido_em && x.valor > 0);
+  const servicos = cent(lista.reduce((t, x) => t + Number(x.valor), 0));
+  return { data: dia, servicos, qtd: lista.length, referencia: cent(Math.round(servicos * 50) / 100) };
+}
 function metasRpc(nome, a) {
   const hoje = dateKey(new Date());
   if (nome === "metas_recebimentos_abertos") return Response.json(abertosDaMeta(a.p_meta_id));
@@ -271,6 +277,20 @@ function metasRpc(nome, a) {
     if (a.p_chave && records.metas_financeiras_movimentacoes.some(m => m.chave_idempotencia === a.p_chave)) return erroSql("23505", "duplicate key value violates unique constraint");
     records.metas_financeiras_movimentacoes.push({ id: randomUUID(), owner_id: owner, meta_id: f.meta_id, tipo: "deposito", valor: v, data: hoje, observacao: "Fechamento", chave_idempotencia: a.p_chave, fechamento_id: f.id, created_at: new Date().toISOString() });
     return Response.json({ fechamento_id: f.id, transferido: v, pendente: cent(pend - v) });
+  }
+  if (nome === "metas_caixinha_referencia") return Response.json(referenciaCaixinha(a.p_data));
+  if (nome === "metas_pular_caixinha") {
+    const meta = records.metas_financeiras.find(m => m.id === a.p_meta_id);
+    const motivo = String(a.p_motivo || "").trim();
+    if (!meta) return erroSql("P0002", "Meta não encontrada.");
+    if (motivo.length < 3) return erroSql("22023", "Escreva o motivo para pular a caixinha.");
+    if (!a.p_data || a.p_data > hoje) return erroSql("22023", "Não dá para pular um dia futuro.");
+    if (a.p_data < meta.data_inicio || a.p_data > meta.data_fim) return erroSql("22023", "Este dia está fora do prazo da meta.");
+    if (records.metas_financeiras_movimentacoes.some(m => m.meta_id === meta.id && m.tipo === "pulo" && m.data === a.p_data)) return erroSql("22023", "A caixinha deste dia já foi pulada.");
+    if (a.p_chave && records.metas_financeiras_movimentacoes.some(m => m.chave_idempotencia === a.p_chave)) return erroSql("23505", "duplicate key value violates unique constraint");
+    const id = randomUUID();
+    records.metas_financeiras_movimentacoes.push({ id, owner_id: owner, meta_id: meta.id, tipo: "pulo", valor: 0, data: a.p_data, observacao: motivo, chave_idempotencia: a.p_chave, fechamento_id: null, created_at: new Date().toISOString() });
+    return Response.json({ id, data: a.p_data, motivo, referencia: referenciaCaixinha(a.p_data) });
   }
   if (nome === "metas_desfazer_fechamento") {
     const id = a.p_fechamento_id;

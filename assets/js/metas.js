@@ -197,7 +197,7 @@
         '<div class="metas-legenda"><span><i class="plano"></i>Planejado</span><span><i></i>Realizado</span></div></section>' +
       '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Calendário</h3><div class="metas-cal-nav"><button type="button" class="secondary" data-mes="-1" aria-label="Mês anterior">‹</button><strong id="metasMes"></strong><button type="button" class="secondary" data-mes="1" aria-label="Próximo mês">›</button></div></div>' +
         '<div id="metasCal" class="metas-cal"></div>' +
-        '<div class="metas-chaves"><span style="--c:var(--mt-ok-bg)">Meta atingida</span><span style="--c:var(--mt-warn-bg)">Parcial</span><span style="--c:var(--mt-bad-bg)">Sem depósito</span><span style="--c:var(--mt-up-bg)">Acima da meta</span><span style="--c:var(--mt-idle-bg)">Futuro / não conta</span></div>' +
+        '<div class="metas-chaves"><span style="--c:var(--mt-ok-bg)">Meta atingida</span><span style="--c:var(--mt-warn-bg)">Parcial</span><span style="--c:var(--mt-bad-bg)">Sem depósito</span><span style="--c:var(--mt-up-bg)">Acima da meta</span><span class="chave-pulado">Caixinha pulada</span><span style="--c:var(--mt-idle-bg)">Futuro / não conta</span></div>' +
         '<div id="metasDetalhe" class="metas-detalhe"></div></section>' +
       '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Histórico de movimentações</h3></div><div id="metasHistorico"></div></section>' +
       '<section class="metas-bloco"><div class="metas-bloco-top"><h3>Equipamentos</h3><button type="button" id="itemNovo" class="secondary metas-mini">+ Adicionar</button></div><div id="metasItens"></div></section>' +
@@ -297,10 +297,10 @@
 
     const fech = st.dist.fechamentos.slice(0, 12).map(f => {
       const pend = X.pendenteDoFechamento(f, st.movs), dia = X.resumoDia(cfg, st.dist.fechamentos, [], st.movs, f.data);
-      const aberto = pend > 0 && dia.pendente > 0;
+      const aberto = pend > 0 && dia.pendente > 0, pulado = !!dia.pulado && pend > 0;
       return '<li class="metas-linha"><div><strong>' + C.mostrarData(f.data) + ' · ' + din(C.centavos(f.total_recebido)) + '</strong>' +
         '<small>Despesas ' + Number(f.pct_despesas) + '%: ' + din(C.centavos(f.valor_despesas)) + ' · Meta ' + Number(f.pct_meta) + '%: ' + din(C.centavos(f.valor_meta)) + ' · ' + f.qtd_recebimentos + ' recebimento(s)</small>' +
-        '<small>' + (aberto ? '<span class="ruim">Falta transferir ' + din(Math.min(pend, dia.pendente)) + '</span>' : '<span class="bom">Transferido</span>') + '</small></div>' +
+        '<small>' + (aberto ? '<span class="ruim">Falta transferir ' + din(Math.min(pend, dia.pendente)) + '</span>' : pulado ? '<span>Caixinha pulada · ' + esc(dia.pulado.observacao || '') + '</span>' : '<span class="bom">Transferido</span>') + '</small></div>' +
         (aberto ? '<button type="button" class="primary metas-mini" data-transf="' + f.data + '">Transferir</button>' : '') +
         '<button type="button" class="secondary metas-mini" data-ver="' + f.id + '">Detalhes</button>' +
         '<button type="button" class="secondary metas-mini" data-desfaz="' + f.id + '" aria-label="Desfazer fechamento de ' + C.mostrarData(f.data) + '">Desfazer</button></li>';
@@ -322,7 +322,7 @@
           celulaDist('Despesas (' + p.pct_despesas + '%)', din(d.despesas)) +
           celulaDist(esc(nomeCurto) + ' (' + p.pct_meta + '%)', din(d.meta)) +
           celulaDist('Guardado hoje', din(d.guardado)) +
-          celulaDist('Pendente de transferência', din(d.pendente), pendAnt > 0 ? '+ ' + din(pendAnt) + ' de dias anteriores' : '', d.pendente > 0 || pendAnt > 0 ? 'atencao' : '') +
+          celulaDist('Pendente de transferência', din(d.pendente), [d.pulado ? 'caixinha de hoje pulada' : '', pendAnt > 0 ? '+ ' + din(pendAnt) + ' de dias anteriores' : ''].filter(Boolean).join(' · '), d.pendente > 0 || pendAnt > 0 ? 'atencao' : '') +
           celulaDist('Meta de ' + din(r.valorTotal), din(r.acumulado), Math.floor(r.percentual) + '% concluído') +
         '</div>' +
         '<div class="metas-cta"><button type="button" id="distFechar" class="primary metas-guardar"' + (cfg.ativa ? '' : ' disabled') + '>Realizar fechamento do dia</button></div>' +
@@ -364,9 +364,9 @@
     caixa.querySelectorAll('[data-transf]').forEach(b => b.onclick = () => transferirDia(b.dataset.transf));
   }
 
-  function abrirFechamento(dia) {
+  function abrirFechamento(dia, pular = false) {
     window.MetasFechamento.abrir({
-      meta: meta(), config: cfgAtual(), fechamentos: st.dist.fechamentos, abertos: st.dist.abertos, movs: st.movs, dia,
+      meta: meta(), config: cfgAtual(), fechamentos: st.dist.fechamentos, abertos: st.dist.abertos, movs: st.movs, dia, pular,
       aoConcluir: async mensagem => { await atualizar(true); toast(mensagem); }
     });
   }
@@ -527,17 +527,31 @@
     const acumulado = C.acumuladoAte(m, st.movs, dia), plano = C.planejadoAte(m, dia), dif = acumulado - plano;
     const nomeDia = DIAS_COMPLETOS[C.diaSemana(dia)];
     caixa.innerHTML = '<h4>' + nomeDia + ', ' + C.mostrarData(dia) + ' · ' + (C.ROTULOS_SITUACAO[sit.chave] || '') + '</h4>' +
+      (sit.chave === 'pulado' ? '<p class="mfe-pulado"><b>Caixinha pulada.</b> Motivo: ' + esc(sit.motivo || '—') + '</p>' : '') +
       '<p>Guardado no dia: <b>' + dinheiro(sit.liquido) + '</b>' + (C.contaDia(m, dia) ? ' de ' + dinheiro(C.centavos(m.meta_diaria)) : ' (dia fora da meta)') + '</p>' +
       '<p>Acumulado até este dia: <b>' + dinheiro(acumulado) + '</b> · Planejado: ' + dinheiro(plano) + ' · ' + (dif === 0 ? 'em dia' : (dif > 0 ? 'adiantado ' : 'atrasado ') + dinheiro(Math.abs(dif))) + '</p>' +
       (doDia.length ? '<ul class="metas-lista">' + doDia.map(linhaMov).join('') + '</ul>' : '<p class="metas-vazio">Nenhum registro neste dia.</p>') +
-      (dia <= hoje && m.status !== 'arquivada' ? '<div class="metas-cta" style="margin-top:10px"><button type="button" class="primary metas-mini" data-add="deposito">Guardar neste dia</button><button type="button" class="secondary metas-mini" data-add="retirada">Retirar</button></div>' : '');
+      (dia <= hoje && m.status !== 'arquivada' ? '<div class="metas-cta" style="margin-top:10px"><button type="button" class="primary metas-mini" data-add="deposito">Guardar neste dia</button><button type="button" class="secondary metas-mini" data-add="retirada">Retirar</button>' +
+        (podePular(dia) ? '<button type="button" class="secondary metas-mini" data-pular>Pular caixinha</button>' : '') + '</div>' : '');
     caixa.querySelectorAll('[data-add]').forEach(b => b.onclick = () => abrirDeposito(b.dataset.add, dia));
+    const pular = caixa.querySelector('[data-pular]');
+    if (pular) pular.onclick = () => abrirFechamento(dia, true);
     ligarLinhasMov(caixa);
   }
 
   /* ---------- Histórico ---------- */
 
+  /** Pular caixinha faz parte do fechamento: só com a distribuição ativa, dentro do prazo e sem pulo no dia. */
+  const podePular = dia => !!cfgAtual()?.ativa && dia >= meta().data_inicio && dia <= meta().data_fim && !C.puloDoDia(st.movs, dia);
+
+  function linhaPulo(x) {
+    return '<li class="metas-linha pulo"><div><strong>Caixinha pulada · ' + C.mostrarData(x.data) + '</strong><small>Motivo: ' + esc(x.observacao || '—') + '</small></div>' +
+      '<span class="metas-valor zero">' + dinheiro(0) + '</span>' +
+      '<button type="button" class="secondary metas-mini" data-pulo-del="' + x.id + '" aria-label="Excluir o pulo de ' + C.mostrarData(x.data) + '">Excluir</button></li>';
+  }
+
   function linhaMov(x) {
+    if (x.tipo === 'pulo') return linhaPulo(x);
     const neg = x.tipo === 'retirada';
     return '<li class="metas-linha"><div><strong>' + (neg ? 'Retirada' : 'Depósito') + ' · ' + C.mostrarData(x.data) + '</strong>' + (x.observacao ? '<small>' + esc(x.observacao) + '</small>' : '') + '</div>' +
       '<span class="metas-valor' + (neg ? ' neg' : '') + '">' + (neg ? '−' : '+') + dinheiro(C.centavos(x.valor)) + '</span>' +
@@ -546,14 +560,27 @@
 
   function ligarLinhasMov(raiz) {
     raiz.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => abrirMov(st.movs.find(x => x.id === b.dataset.edit)));
+    raiz.querySelectorAll('[data-pulo-del]').forEach(b => b.onclick = () => excluirPulo(st.movs.find(x => x.id === b.dataset.puloDel)));
+  }
+
+  async function excluirPulo(mov) {
+    if (!mov) return;
+    const ok = await Manage.confirm({ title: 'Excluir este pulo?', message: 'O registro de caixinha pulada em ' + C.mostrarData(mov.data) + ' (motivo: ' + (mov.observacao || '—') + ') será apagado. O dia volta a contar como sem depósito.', confirmLabel: 'Excluir', danger: true });
+    if (!ok) return;
+    try { await D.excluirMovimento(mov.id); toast('Pulo excluído.'); await atualizar(); } catch (e) { toast(e.message); }
   }
 
   function renderHistorico() {
     const caixa = $('metasHistorico');
     if (!st.movs.length) { caixa.innerHTML = '<p class="metas-vazio">Nenhum depósito ainda. Toque em “Guardar dinheiro” para começar.</p>'; return; }
-    const lista = st.movs.slice(0, 60);
-    caixa.innerHTML = '<ul class="metas-lista">' + lista.map(linhaMov).join('') + '</ul>' +
-      (st.movs.length > lista.length ? '<p class="metas-aviso">Mostrando os 60 mais recentes de ' + st.movs.length + '. Os demais continuam somando no total e aparecem no calendário.</p>' : '');
+    // Dias pulados (valor 0, com motivo) ficam num bloco próprio, todos listados; o resto segue a lista normal.
+    const pulados = st.movs.filter(x => x.tipo === 'pulo');
+    const valores = st.movs.filter(x => x.tipo !== 'pulo'), lista = valores.slice(0, 60);
+    caixa.innerHTML = (pulados.length
+      ? '<div class="metas-pulados"><h4>Dias pulados (' + pulados.length + ')</h4><ul class="metas-lista">' + pulados.map(linhaPulo).join('') + '</ul></div>' +
+        (lista.length ? '<h4>Depósitos e retiradas</h4>' : '')
+      : '') + (lista.length ? '<ul class="metas-lista">' + lista.map(linhaMov).join('') + '</ul>' : '') +
+      (valores.length > lista.length ? '<p class="metas-aviso">Mostrando os 60 mais recentes de ' + valores.length + '. Os demais continuam somando no total e aparecem no calendário.</p>' : '');
     ligarLinhasMov(caixa);
   }
 
@@ -759,7 +786,7 @@
 
   async function iniciar() {
     const { data: { session } } = await db.auth.getSession();
-    if (!session) { location.href = './?v=20261206a'; return; }
+    if (!session) { location.href = './?v=20261209a'; return; }
     try {
       await carregarTudo(false);
       render();

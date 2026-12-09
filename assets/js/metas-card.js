@@ -32,9 +32,9 @@
     const pendAnt = X.pendenteAnterior(cfg, dist.fechamentos, dist.abertos, movs, hoje);
     const din = D.dinheiro;
     const aviso = C.lembretesPendentes(atual, movs, lembretes, D.lembretesVistos())[0];
-    const nota = d.fechado ? (d.pendente > 0 ? 'Fechado · falta transferir' : 'Fechado ✓') : d.qtdAbertos ? d.qtdAbertos + ' recebimento(s) ainda não fechado(s)' : 'Nenhum recebimento hoje';
+    const nota = d.pulado ? 'Caixinha de hoje pulada · ' + (d.pulado.observacao || '') : d.fechado ? (d.pendente > 0 ? 'Fechado · falta transferir' : 'Fechado ✓') : d.qtdAbertos ? d.qtdAbertos + ' recebimento(s) ainda não fechado(s)' : 'Nenhum recebimento hoje';
     const aberto = estaAberto();
-    const resumoTexto = d.pendente > 0 ? 'Pendente ' + din(d.pendente) : (pendAnt > 0 || anteriores.length) ? 'Há dias para fechar' : d.qtdAbertos ? d.qtdAbertos + ' sem fechar' : d.fechado ? 'Fechado ✓' : 'Sem recebimentos';
+    const resumoTexto = d.pulado && !(pendAnt > 0 || anteriores.length) ? 'Caixinha pulada' : d.pendente > 0 ? 'Pendente ' + din(d.pendente) : (pendAnt > 0 || anteriores.length) ? 'Há dias para fechar' : d.qtdAbertos ? d.qtdAbertos + ' sem fechar' : d.fechado ? 'Fechado ✓' : 'Sem recebimentos';
     const resumoClasse = d.pendente > 0 || pendAnt > 0 || anteriores.length ? 'atencao' : '';
     caixa.className = 'metas-card metas-card-fech' + (aberto ? ' aberto' : ' recolhido');
     caixa.innerHTML =
@@ -79,7 +79,7 @@
       '<span class="pct">' + Math.floor(r.percentual) + '%</span>' + botaoOlho(oculto) + '</div>' +
       barra(r.percentual) +
       '<div class="metas-card-info"><span>' + (conta
-        ? 'Hoje <b>' + D.dinheiro(r.guardadoHoje) + '</b> de ' + D.dinheiro(r.metaDiaria) + (r.faltaHoje > 0 ? ' · faltam <b>' + D.dinheiro(r.faltaHoje) + '</b>' : ' · meta do dia atingida ✓')
+        ? 'Hoje <b>' + D.dinheiro(r.guardadoHoje) + '</b> de ' + D.dinheiro(r.metaDiaria) + (r.puladoHoje && r.guardadoHoje <= 0 ? ' · caixinha pulada' : r.faltaHoje > 0 ? ' · faltam <b>' + D.dinheiro(r.faltaHoje) + '</b>' : ' · meta do dia atingida ✓')
         : 'Hoje não conta na meta · guardado <b>' + D.dinheiro(r.acumulado) + '</b>') + '</span>' +
       '<span class="metas-card-botoes"><button type="button" class="mt-btn primario" data-guardar>＋ Guardar</button><a class="metas-card-link" href="metas.html">Ver metas</a></span></div>' +
       (aviso ? '<div class="metas-card-info"><span><b>' + esc(aviso.titulo) + '.</b> ' + esc(aviso.texto) + '</span><button type="button" class="mt-btn secundario" data-visto="' + aviso.tipo + '">Ok</button></div>' : '');
