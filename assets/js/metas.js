@@ -786,7 +786,7 @@
 
   async function iniciar() {
     const { data: { session } } = await db.auth.getSession();
-    if (!session) { location.href = './?v=20261209b'; return; }
+    if (!session) { location.href = './?v=20261209c'; return; }
     try {
       await carregarTudo(false);
       render();

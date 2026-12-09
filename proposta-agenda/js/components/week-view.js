@@ -18,8 +18,7 @@
    * @props { startDate: Date, todayKey: string, events: Array<Appointment>, blocks: Array<Block> }
    * @actions {
    *   onOpenDay(dateKey),
-   *   onSelectEvent(eventId),
-   *   onSelectSlot(dateKey, startTime, durationMin, period)
+   *   onSelectEvent(eventId)
    * }
    */
   UI.WeekView = {
@@ -35,7 +34,6 @@
         const d = T.addDays(start, i);
         const key = T.dateKey(d);
         const split = T.daySplitForRender(events, blocks, d);
-        const windows = T.computeFreeWindows(events, blocks, d);
         const activeEvents = split.allItems.filter(e => e.kind === "event" && e.active);
         const activeCount = activeEvents.length;
         const route = Core && Core.citiesOf ? Core.citiesOf(activeEvents.map(e => e.item)) : null;
@@ -47,7 +45,6 @@
           key: key,
           weekdayShort: new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(d).replace(".", ""),
           split: split,
-          windows: windows,
           activeCount: activeCount,
           expected: expected,
           morningBusy: morningBusy,
@@ -116,12 +113,6 @@
             "</div>"
           : "";
 
-        const freeBtns = day.windows.slice(0, 2).map(w => (
-          '<button type="button" class="week-free-btn tnum" data-slot-key="' + S.esc(day.key) + '" data-slot-start="' + S.esc(w.startText) + '" data-slot-dur="' + Math.min(120, w.durationMin) + '" data-slot-period="' + S.esc(w.period) + '">' +
-            "+ " + S.esc(w.startText) +
-          "</button>"
-        )).join("");
-
         return (
           '<section class="' + cls + '" data-week-day="' + S.esc(day.key) + '">' +
             '<button type="button" class="week-day-head" data-open-day="' + S.esc(day.key) + '">' +
@@ -133,7 +124,6 @@
             '<div class="week-events-list">' +
               (listItems || '<span class="week-ev-sub" style="padding:6px 2px">Sem atendimentos</span>') +
             "</div>" +
-            (freeBtns ? '<div class="week-free-footer">' + freeBtns + "</div>" : "") +
             '<div class="week-day-total' + (day.activeCount ? "" : " is-empty") + '" title="Valor previsto dos atendimentos do dia">' +
               "<span>Previsto</span>" +
               '<b class="tnum">' + (day.activeCount ? S.esc(T.formatMoney(day.expected)) : "—") + "</b>" +
@@ -159,15 +149,6 @@
 
       el.querySelectorAll("[data-event-id]").forEach(btn => {
         btn.onclick = () => actions.onSelectEvent && actions.onSelectEvent(btn.dataset.eventId);
-      });
-
-      el.querySelectorAll("[data-slot-key]").forEach(btn => {
-        btn.onclick = () => actions.onSelectSlot && actions.onSelectSlot(
-          btn.dataset.slotKey,
-          btn.dataset.slotStart,
-          Number(btn.dataset.slotDur) || 120,
-          btn.dataset.slotPeriod
-        );
       });
     }
   };
