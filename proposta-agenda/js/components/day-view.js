@@ -98,7 +98,7 @@
    * @actions {
    *   onSelectEvent(eventId)
    * }
-   * Hoje, a partir do meio-dia, a Manhã já passou: aparece recolhida (toque no cabeçalho para ver).
+   * Hoje só o período atual fica aberto; o outro aparece recolhido (toque no cabeçalho para ver).
    */
   UI.DayView = {
     render: function (el, props, actions) {
@@ -144,10 +144,11 @@
 
       const afternoonHtml = buildPeriodSequence(split.afternoon, carryHtml, S);
 
-      // Manhã recolhida automaticamente quando é hoje e já passou do meio-dia (a escolha manual vale mais).
+      // Hoje só o período em que estamos fica aberto (antes do meio-dia a Manhã, depois a Tarde);
+      // o outro aparece recolhido. Outros dias ficam abertos. A escolha manual vale mais.
       const nowMin = now.getHours() * 60 + now.getMinutes();
-      const morningPast = key === T.dateKey(now) && nowMin >= T.NOON_MIN;
-      const collapsed = id => (escolhas.has(key + "|" + id) ? !escolhas.get(key + "|" + id) : id === "manha" && morningPast);
+      const periodoAgora = key === T.dateKey(now) ? (nowMin < T.NOON_MIN ? "manha" : "tarde") : null;
+      const collapsed = id => (escolhas.has(key + "|" + id) ? !escolhas.get(key + "|" + id) : periodoAgora !== null && id !== periodoAgora);
 
       el.innerHTML =
         '<div class="day-shell">' +

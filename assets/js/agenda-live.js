@@ -122,7 +122,7 @@ function renderAgendaContent(start, state = "ready") {
   clearTimeout(renderAgendaContent.meioDia);
   if (calendarMode === "day") {
     UI.DayView.render(box, { ...props, date: start }, actions);
-    // Hoje, antes do meio-dia: ao dar 12:00 redesenha para a Manhã se recolher sozinha.
+    // Hoje, antes do meio-dia: ao dar 12:00 redesenha (Manhã fecha e Tarde abre sozinhas).
     const agora = new Date(), meioDia = new Date(agora);
     meioDia.setHours(12, 0, 0, 0);
     if (dateKey(start) === props.todayKey && agora < meioDia) {
