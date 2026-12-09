@@ -119,39 +119,7 @@
       const split = T.daySplitForRender(props.events, props.blocks, date);
       const windows = T.computeFreeWindows(props.events, props.blocks, date);
 
-      // 1. Barra contínua 08h–18h
-      const trackSegs = split.allItems
-        .filter(entry => entry.active)
-        .map(entry => {
-          const pos = T.trackPosition(entry.startMin, entry.endMin);
-          if (pos.widthPct <= 0) return "";
-          if (entry.kind === "block") {
-            return (
-              '<div class="timeline-seg is-block pattern-blocked" style="left:' + pos.leftPct + '%;width:' + pos.widthPct + '%" title="Bloqueado ' + S.esc(T.hhmm(entry.start) + "–" + T.hhmm(entry.end)) + '">' +
-                "<span>Bloqueado</span>" +
-              "</div>"
-            );
-          }
-          const ev = entry.item;
-          const type = T.typeOf(ev);
-          const stClass = ev.status === "provisorio" ? " is-provisional" : ev.status === "concluido" ? " is-completed" : "";
-          return (
-            '<button type="button" class="timeline-seg type-' + type + stClass + '" data-event-id="' + S.esc(ev.id) + '" style="left:' + pos.leftPct + '%;width:' + pos.widthPct + '%" title="' + S.esc(T.hhmm(entry.start) + "–" + T.hhmm(entry.end) + " · " + T.eventTitle(ev)) + '">' +
-              "<span>" + S.esc(T.eventTitle(ev).split(" ")[0]) + "</span>" +
-            "</button>"
-          );
-        })
-        .join("");
-
-      const freeChips = windows.length
-        ? windows.map(w => (
-            '<button type="button" class="free-slot-chip tnum" data-slot-key="' + S.esc(key) + '" data-slot-start="' + S.esc(w.startText) + '" data-slot-dur="' + Math.min(120, w.durationMin) + '" data-slot-period="' + S.esc(w.period) + '">' +
-              "+ " + S.esc(w.startText) + "–" + S.esc(w.endText) + " (" + S.esc(w.durationLabel) + ")" +
-            "</button>"
-          )).join("")
-        : '<span class="free-slots-label">Dia sem horários livres entre 08h e 18h</span>';
-
-      // 2. Seção Manhã (08h–12h)
+      // Manhã (08h–12h). O quadro "Ocupação do dia" (barra + horários livres) saiu: a equipe usa a lista abaixo.
       const morningActiveCount = split.morning.filter(e => e.kind === "event" && e.active).length;
       const morningBlocksCount = split.morning.filter(e => e.kind === "block").length;
       const morningFree = windows.some(w => w.startMin < T.NOON_MIN);
@@ -169,7 +137,7 @@
         ""
       );
 
-      // 3. Seção Tarde (12h–18h) — mostra carryover se algum compromisso da manhã passou de 12:00
+      // Tarde (12h–18h) — mostra carryover se algum compromisso da manhã passou de 12:00
       const afternoonActiveCount = split.afternoon.filter(e => e.kind === "event" && e.active).length;
       const carryHtml = split.noonCarryOver.map(co => (
         '<button type="button" class="noon-carryover" ' +
@@ -204,23 +172,6 @@
 
       el.innerHTML =
         '<div class="day-shell">' +
-          '<section class="day-timeline-box" aria-label="Linha do tempo contínua do dia">' +
-            '<div class="day-timeline-head">' +
-              "<strong>Ocupação do dia (08h às 18h)</strong>" +
-              "<span>Verde = livre · Linha central marca 12h (meio-dia)</span>" +
-            "</div>" +
-            '<div class="timeline-track">' +
-              '<div class="timeline-noon-line" aria-hidden="true"></div>' +
-              trackSegs +
-            "</div>" +
-            '<div class="timeline-axis tnum" aria-hidden="true">' +
-              "<span>08h</span><span>10h</span><span class=\"axis-noon\">12h</span><span>14h</span><span>16h</span><span>18h</span>" +
-            "</div>" +
-            '<div class="free-slots-strip">' +
-              '<span class="free-slots-label">Horários livres:</span>' +
-              freeChips +
-            "</div>" +
-          "</section>" +
           '<div class="day-periods">' +
             '<section class="period-column">' +
               '<header class="period-header">' +
