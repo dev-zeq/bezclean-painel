@@ -3,13 +3,6 @@ function initializeAgendaChrome() {
   $("previousDay").innerHTML = BezIcons.get("arrowLeft");
   $("nextDay").innerHTML = BezIcons.get("arrowRight");
   $("mobileFabBtn").innerHTML = BezIcons.get("plus") + "<span>Novo</span>";
-  $("legendBar").innerHTML = [
-    ["estofados", "Estofados"], ["faxina", "Faxina avulsa"],
-    ["apartamento", "Apartamento fixo"], ["bloqueio", "Bloqueado"]
-  ].map(([type, label]) =>
-    '<span class="legend-item"><span class="legend-badge type-' + type + '">' +
-    BezIcons.typeIcon(type) + "</span>" + label + "</span>"
-  ).join("") + '<span class="legend-item"><span class="legend-provisional" aria-hidden="true"></span>A confirmar</span>';
 
   const themeButton = $("themeToggleBtn");
   const updateThemeButton = theme => {
@@ -126,8 +119,17 @@ function renderAgendaContent(start, state = "ready") {
     }
   };
   const props = { events: agendaEvents, blocks: agendaBlocks, todayKey: dateKey(new Date()) };
+  clearTimeout(renderAgendaContent.meioDia);
   if (calendarMode === "day") {
     UI.DayView.render(box, { ...props, date: start }, actions);
+    // Hoje, antes do meio-dia: ao dar 12:00 redesenha (Manhã fecha e Tarde abre sozinhas).
+    const agora = new Date(), meioDia = new Date(agora);
+    meioDia.setHours(12, 0, 0, 0);
+    if (dateKey(start) === props.todayKey && agora < meioDia) {
+      renderAgendaContent.meioDia = setTimeout(() => {
+        if (calendarMode === "day" && dateKey(start) === dateKey(new Date())) renderAgendaContent(start);
+      }, meioDia - agora + 1000);
+    }
   } else if (calendarMode === "week") {
     UI.WeekView.render(box, { ...props, startDate: start }, actions);
   } else {

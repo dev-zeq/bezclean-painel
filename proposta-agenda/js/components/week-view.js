@@ -6,13 +6,6 @@
   const UI = (root.BezAgendaUI = root.BezAgendaUI || {});
   const Core = root.AgendaCore;
 
-  /** Etiqueta de cidade: bolinha colorida (cor fixa por cidade) + nome curto. */
-  function cityChip(S, city, extraText) {
-    if (!city) return '<span class="city-chip is-unknown" title="Sem cidade: escreva a cidade no endereço do agendamento">Sem cidade</span>';
-    return '<span class="city-chip" style="--city-h:' + Number(city.hue) + '" title="' + S.esc(city.name) + '">' +
-      '<i aria-hidden="true"></i>' + S.esc(city.short) + (extraText ? '<small>' + S.esc(extraText) + "</small>" : "") + "</span>";
-  }
-
   /**
    * @component WeekView
    * @props { startDate: Date, todayKey: string, events: Array<Appointment>, blocks: Array<Block> }
@@ -99,7 +92,7 @@
                 '<span class="week-ev-time tnum"><span>' + S.esc(timeLabel) + "</span>" + noonTag + "</span>" +
                 '<span class="week-ev-title">' + S.esc(T.eventTitle(ev)) + "</span>" +
                 '<span class="week-ev-sub">' + S.esc(T.TYPES[type].short + airTag) + "</span>" +
-                (Core && Core.cityOf ? cityChip(S, Core.cityOf(ev)) : "") +
+                S.cityChip(S.cityOfEvent(ev)) +
               "</button>"
             );
           })
@@ -108,7 +101,7 @@
         // Resumo da rota do dia: para encaixar novos atendimentos perto de onde a equipe já vai estar.
         const routeHtml = day.route && (day.route.cities.length || day.route.unknown)
           ? '<div class="week-day-route" aria-label="Cidades do dia">' +
-              day.route.cities.map(c => cityChip(S, c, c.count > 1 ? "×" + c.count : "")).join("") +
+              day.route.cities.map(c => S.cityChip(c, c.count > 1 ? "×" + c.count : "")).join("") +
               (day.route.unknown ? '<span class="city-chip is-unknown">' + day.route.unknown + " sem cidade</span>" : "") +
             "</div>"
           : "";
