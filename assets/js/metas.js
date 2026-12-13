@@ -284,7 +284,7 @@
     const d = X.resumoDia(cfg, st.dist.fechamentos, st.dist.abertos, st.movs, hoje);
     const pendAnt = X.pendenteAnterior(cfg, st.dist.fechamentos, st.dist.abertos, st.movs, hoje);
     const saldoDesp = X.saldoDespesas(st.dist.reserva);
-    const anteriores = X.diasEmAberto(st.dist.abertos, hoje);
+    const anteriores = X.diasEmAberto(st.dist.abertos, hoje, st.movs);
     const per = X.periodos(hoje)[st.periodoResumo];
     const rp = X.resumoPeriodo(cfg, st.dist.fechamentos, st.dist.abertos, st.movs, per[0], per[1]);
     const previs = X.previsoes(m, st.movs, hoje);
@@ -790,7 +790,7 @@
 
   async function iniciar() {
     const { data: { session } } = await db.auth.getSession();
-    if (!session) { location.href = './?v=20261213a'; return; }
+    if (!session) { location.href = './?v=20261213b'; return; }
     try {
       await carregarTudo(false);
       render();

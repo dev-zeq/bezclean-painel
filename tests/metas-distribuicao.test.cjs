@@ -184,3 +184,11 @@ test('dinheiro extra soma no guardado e no total, mas não abate o pendente da c
   const ant = D.pendenteAnterior(cfg, [], [ab('2026-12-12', 1000)], [{ ...dep('2026-12-12', 650), extra: true }], '2026-12-13');
   assert.equal(ant, 65000);
 });
+
+test('dia anterior com a caixinha pulada sai da lista de dias para fechar', () => {
+  const abertos = [ab('2026-12-10', 300), ab('2026-12-11', 200)];
+  const pulo = { tipo: 'pulo', valor: 0, data: '2026-12-10', observacao: 'Dinheiro usado para o aluguel', fechamento_id: null };
+  assert.deepEqual(D.diasEmAberto(abertos, '2026-12-13', [pulo]).map(x => x.dia), ['2026-12-11']);
+  assert.deepEqual(D.diasEmAberto(abertos, '2026-12-13').map(x => x.dia), ['2026-12-10', '2026-12-11']); // sem movimentos, como antes
+  assert.equal(D.pendenteAnterior(cfg, [], abertos, [pulo], '2026-12-13'), 13000); // só o 11/12 (65% de 200) continua pendente
+});

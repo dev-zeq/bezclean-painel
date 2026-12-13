@@ -37,7 +37,7 @@
   function renderFechamento(r, oculto) {
     const cfg = X.configOuPadrao(dist.config), hoje = C.hoje();
     const d = X.resumoDia(cfg, dist.fechamentos, dist.abertos, movs, hoje);
-    const anteriores = X.diasEmAberto(dist.abertos, hoje);
+    const anteriores = X.diasEmAberto(dist.abertos, hoje, movs);
     const pendAnt = X.pendenteAnterior(cfg, dist.fechamentos, dist.abertos, movs, hoje);
     const din = D.dinheiro;
     const aviso = C.lembretesPendentes(atual, movs, lembretes, D.lembretesVistos())[0];

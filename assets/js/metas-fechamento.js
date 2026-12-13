@@ -55,7 +55,7 @@
     if (st.pulando) return desenharPulo();
     const r = dadosDoDia(), cfg = X.configOuPadrao(st.config);
     const hoje = C.hoje();
-    const dias = [...new Set([hoje, ...X.diasEmAberto(st.abertos, hoje).map(d => d.dia)])].sort().reverse();
+    const dias = [...new Set([hoje, ...X.diasEmAberto(st.abertos, hoje, st.movs).map(d => d.dia)])].sort().reverse();
     const sel = dialogo.querySelector('#mfeDia');
     sel.innerHTML = dias.map(d => '<option value="' + d + '"' + (d === st.dia ? ' selected' : '') + '>' + (d === hoje ? 'Hoje · ' : '') + C.mostrarData(d) + '</option>').join('');
     dialogo.querySelector('#mfeDiaLinha').classList.toggle('hidden', dias.length < 2);
@@ -226,7 +226,7 @@
       if (dist?.config) op = { ...op, config: dist.config, fechamentos: dist.fechamentos, abertos: dist.abertos, movs };
     } catch { /* sem conexão: usa o que a tela já tinha */ }
     const hoje = C.hoje();
-    const dias = X.diasEmAberto(op.abertos, hoje).map(d => d.dia);
+    const dias = X.diasEmAberto(op.abertos, hoje, op.movs).map(d => d.dia);
     st = {
       meta: op.meta, config: op.config, fechamentos: op.fechamentos || [], abertos: op.abertos || [], movs: op.movs || [],
       dia: op.dia || ((op.abertos || []).some(a => a.dia === hoje) || !dias.length ? hoje : dias[0]),
