@@ -49,7 +49,7 @@
     const todos = [];
     for (let pagina = 0; pagina < 20; pagina++) {
       const { data, error } = await db().from('metas_financeiras_movimentacoes')
-        .select('id,meta_id,tipo,valor,data,observacao,created_at,fechamento_id')
+        .select('id,meta_id,tipo,valor,data,observacao,created_at,fechamento_id,extra')
         .eq('meta_id', metaId).order('data', { ascending: false }).order('created_at', { ascending: false })
         .range(pagina * 1000, pagina * 1000 + 999);
       if (error) throw new Error(mensagemErro(error, 'Não foi possível carregar o histórico.'));
@@ -79,10 +79,10 @@
    * Registra um depósito ou retirada. A chave de idempotência evita duplicar se o toque for repetido:
    * se o banco já tem aquela chave, o registro anterior vale e não é erro.
    */
-  async function registrar({ meta_id, tipo, valor, data, observacao, chave }) {
-    const { error } = await db().from('metas_financeiras_movimentacoes').insert({
-      meta_id, tipo, valor, data, observacao: observacao || null, chave_idempotencia: chave || novoId()
-    });
+  async function registrar({ meta_id, tipo, valor, data, observacao, chave, extra }) {
+    const linha = { meta_id, tipo, valor, data, observacao: observacao || null, chave_idempotencia: chave || novoId() };
+    if (extra) linha.extra = true; // "Dinheiro extra": soma no total, mas não conta como caixinha do dia
+    const { error } = await db().from('metas_financeiras_movimentacoes').insert(linha);
     if (error && error.code !== UNICO) throw new Error(mensagemErro(error, 'Não foi possível registrar.'));
     return { repetido: !!error };
   }

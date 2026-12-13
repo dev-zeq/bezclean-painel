@@ -311,3 +311,14 @@
 .metas-valor.zero { color: var(--mt-idle-fg); }
 .metas-pulados { margin-bottom: 14px; }
 .metas-pulados h4, #metasHistorico > h4 { margin: 4px 0 8px; font-size: .9rem; }
+
+/* "⋯" do cartão da Agenda: opções pouco usadas (dinheiro extra, ver metas) */
+.metas-card-mais { position: relative; flex: none; display: inline-flex; }
+.metas-card .metas-card-mais [data-mais][aria-expanded="true"] { color: var(--mt-navy); background: var(--mt-soft); border-radius: 10px; }
+.metas-card-menu { position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; display: grid; gap: 2px; min-width: 250px; padding: 6px; background: var(--mt-surface); border: 1px solid var(--mt-border); border-radius: 12px; box-shadow: 0 10px 28px #0b386726; }
+.metas-card-menu[hidden] { display: none; }
+.metas-card .metas-card-menu [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; color: var(--mt-ink); font: inherit; font-size: .9rem; font-weight: 700; text-align: left; text-decoration: none; background: transparent; border: 0; border-radius: 8px; cursor: pointer; }
+.metas-card-menu [role="menuitem"]:hover, .metas-card-menu [role="menuitem"]:focus-visible { background: var(--mt-soft); outline: none; }
+.metas-card-menu [role="menuitem"] > b { flex: none; width: 22px; color: var(--mt-blue); text-align: center; }
+.metas-card-menu [role="menuitem"] > span { display: grid; gap: 1px; }
+.metas-card-menu small { color: var(--mt-muted); font-size: .76rem; font-weight: 600; }

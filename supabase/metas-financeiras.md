@@ -28,6 +28,14 @@ Ao mudar `assets/js/metas-core.js`, copie para `supabase/functions/assistente-be
 - **Meta do dia atingida** (para o aviso do cartão e para lembretes) = líquido de hoje ≥ meta diária **ou** estar em dia/adiantado no acumulado.
 - Marcos de 25/50/75/100% comemoram uma vez por aparelho (`localStorage`); o primeiro carregamento só registra o ponto de partida.
 
+## Dinheiro extra
+
+Para dinheiro que vem de fora do trabalho (ex.: prêmio de uma corrida). Fica no "⋯" do cartão de fechamento na Agenda e em **＋ Dinheiro extra** na página da meta.
+
+- Grava um depósito com `extra = true` (migração `20261213120000_metas_dinheiro_extra.sql`; reversão `supabase/metas_dinheiro_extra_rollback.sql`).
+- Soma no total guardado, no calendário e no "Guardado hoje", mas **não abate o pendente de transferência** do fechamento do dia (`MetasDistribuicao.guardadoAtribuido` ignora extras).
+- O banco só aceita extra em depósito solto: nunca em retirada, pulo ou depósito ligado a um fechamento (`metas_mov_extra`).
+
 ## Banco e segurança
 
 - `metas_financeiras`, `metas_financeiras_movimentacoes`, `metas_financeiras_itens`, `metas_financeiras_lembretes`; valores `numeric(12,2)`.

@@ -40,10 +40,13 @@
   const transferido = (f, movs) => soma((movs || []).filter(m => m.fechamento_id === f.id), liquido);
   const pendenteDoFechamento = (f, movs) => Math.max(0, cent(f.valor_meta) - transferido(f, movs));
 
-  /** Dinheiro guardado que pertence a um dia: depósitos soltos (manuais) naquela data + os ligados a fechamentos dela. */
+  /**
+   * Dinheiro guardado que pertence a um dia: depósitos soltos (manuais) naquela data + os ligados a fechamentos dela.
+   * "Dinheiro extra" (ex.: prêmio de uma corrida) soma no total da meta, mas não é caixinha: fica de fora daqui.
+   */
   function guardadoAtribuido(fechamentos, movs, dia) {
     const idsDoDia = new Set((fechamentos || []).filter(f => f.data === dia).map(f => f.id));
-    return soma((movs || []).filter(m => (m.fechamento_id ? idsDoDia.has(m.fechamento_id) : m.data === dia)), liquido);
+    return soma((movs || []).filter(m => !m.extra && (m.fechamento_id ? idsDoDia.has(m.fechamento_id) : m.data === dia)), liquido);
   }
 
   /** Visão de um dia: recebido, divisão, guardado e pendente (fechado + ainda não fechado). */

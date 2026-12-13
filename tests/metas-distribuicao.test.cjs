@@ -172,3 +172,15 @@ test('pular caixinha: valor 0 não soma, zera o pendente do dia e lista os dias 
   assert.equal(D.referenciaCaixinha(100000), 50000);
   assert.equal(D.referenciaCaixinha(0), 0);
 });
+
+test('dinheiro extra soma no guardado e no total, mas não abate o pendente da caixinha', () => {
+  const extra = { ...dep('2026-12-13', 200), extra: true, observacao: 'Prêmio da corrida' };
+  const r = D.resumoDia(cfg, [], [ab('2026-12-13', 1000)], [extra], '2026-12-13');
+  assert.equal(r.pendente, 65000);            // 65% de 1.000 continua inteiro para transferir
+  assert.equal(r.guardado, 20000);            // mas os 200 entraram na meta hoje
+  assert.equal(D.guardadoAtribuido([], [extra, dep('2026-12-13', 100)], '2026-12-13'), 10000);
+  assert.equal(C.resumo(camera, [extra], '2026-12-13').acumulado, 20000);
+  // dia anterior com extra continua cobrando o pendente
+  const ant = D.pendenteAnterior(cfg, [], [ab('2026-12-12', 1000)], [{ ...dep('2026-12-12', 650), extra: true }], '2026-12-13');
+  assert.equal(ant, 65000);
+});
