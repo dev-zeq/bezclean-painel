@@ -114,11 +114,14 @@
     };
   }
 
-  /** Dias anteriores a hoje que ainda têm recebimento sem fechar. */
-  function diasEmAberto(abertos, hoje) {
+  /**
+   * Dias anteriores a hoje que ainda têm recebimento sem fechar.
+   * Dia com a caixinha pulada já está resolvido: não entra (passe os movimentos para saber quais foram pulados).
+   */
+  function diasEmAberto(abertos, hoje, movs) {
     const mapa = new Map();
     for (const a of abertos || []) {
-      if (a.dia >= hoje) continue;
+      if (a.dia >= hoje || (movs && C.puloDoDia(movs, a.dia))) continue;
       const x = mapa.get(a.dia) || { dia: a.dia, total: 0, qtd: 0 };
       x.total += cent(a.valor); x.qtd++; mapa.set(a.dia, x);
     }
