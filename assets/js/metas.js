@@ -187,7 +187,8 @@
         '<div class="metas-big"><strong>' + dinheiro(r.acumulado) + '</strong><span>de ' + dinheiro(r.valorTotal) + '</span><span class="metas-pct">' + Math.floor(r.percentual) + '%</span></div>' +
         '<div class="metas-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.floor(r.percentual) + '" aria-label="Progresso da meta"><i id="metasBarra"></i><b style="left:' + plano.toFixed(2) + '%" title="Previsto até hoje"></b></div>' +
         '<div class="metas-barra-legenda"><span>Realizado ' + Math.floor(r.percentual) + '%</span><span>Previsto até hoje ' + Math.floor(plano) + '%</span></div>' +
-        '<div class="metas-cta"><button type="button" id="metasGuardar" class="primary metas-guardar"' + (arquivada ? ' disabled' : '') + '>＋ Guardar dinheiro</button><button type="button" id="metasRetirar" class="secondary metas-retirar"' + (arquivada ? ' disabled' : '') + '>Retirar</button></div>' +
+        '<div class="metas-cta"><button type="button" id="metasGuardar" class="primary metas-guardar"' + (arquivada ? ' disabled' : '') + '>＋ Guardar dinheiro</button><button type="button" id="metasRetirar" class="secondary metas-retirar"' + (arquivada ? ' disabled' : '') + '>Retirar</button>' +
+        '<button type="button" id="metasExtra" class="secondary metas-mini" title="Soma no total, mas não conta como caixinha do dia"' + (arquivada ? ' disabled' : '') + '>＋ Dinheiro extra</button></div>' +
         '<div class="metas-cta" style="margin-top:10px">' + gerir + '</div>' +
       '</section>' +
       '<section class="metas-stats" aria-label="Indicadores">' + info + '</section>' +
@@ -207,6 +208,7 @@
 
     $('metasGuardar').onclick = () => abrirDeposito('deposito');
     $('metasRetirar').onclick = () => abrirDeposito('retirada');
+    $('metasExtra').onclick = () => abrirDeposito('deposito', undefined, true);
     $('metasConteudo').querySelectorAll('[data-ger]').forEach(b => b.onclick = () => gerenciar(b.dataset.ger));
     $('itemNovo').onclick = () => abrirItem(null);
     $('metasConteudo').querySelectorAll('[data-mes]').forEach(b => b.onclick = () => { st.mes = C.somarMeses(st.mes, Number(b.dataset.mes)); st.diaSel = null; renderCalendario(); });
@@ -226,11 +228,11 @@
 
   /* ---------- Ações da meta ---------- */
 
-  function abrirDeposito(tipo, data) {
+  function abrirDeposito(tipo, data, extra = false) {
     window.MetasDeposito.abrir({
-      metas: st.metas, metaId: st.metaId, tipo, data,
+      metas: st.metas, metaId: st.metaId, tipo, data, extra,
       aoSalvar: async (_m, mov) => {
-        toast(mov.repetido ? 'Esse registro já estava salvo.' : (tipo === 'retirada' ? 'Retirada registrada.' : 'Guardado! 💪'));
+        toast(mov.repetido ? 'Esse registro já estava salvo.' : (tipo === 'retirada' ? 'Retirada registrada.' : extra ? 'Dinheiro extra adicionado! 💪' : 'Guardado! 💪'));
         if (data || mov.data) st.diaSel = mov.data;
         await atualizar(true);
       }
@@ -553,7 +555,7 @@
   function linhaMov(x) {
     if (x.tipo === 'pulo') return linhaPulo(x);
     const neg = x.tipo === 'retirada';
-    return '<li class="metas-linha"><div><strong>' + (neg ? 'Retirada' : 'Depósito') + ' · ' + C.mostrarData(x.data) + '</strong>' + (x.observacao ? '<small>' + esc(x.observacao) + '</small>' : '') + '</div>' +
+    return '<li class="metas-linha"><div><strong>' + (neg ? 'Retirada' : x.extra ? 'Dinheiro extra' : 'Depósito') + ' · ' + C.mostrarData(x.data) + '</strong>' + (x.observacao ? '<small>' + esc(x.observacao) + '</small>' : '') + '</div>' +
       '<span class="metas-valor' + (neg ? ' neg' : '') + '">' + (neg ? '−' : '+') + dinheiro(C.centavos(x.valor)) + '</span>' +
       '<button type="button" class="secondary metas-mini" data-edit="' + x.id + '" aria-label="Editar registro">Editar</button></li>';
   }
@@ -611,7 +613,9 @@
     if (lido.erro) { $('mvErro').textContent = lido.erro; return; }
     $('mvSalvar').disabled = true;
     try {
-      await D.atualizarMovimento(mov.id, { tipo: $('mvTipo').value, valor: lido.valor, data: lido.data, observacao: lido.observacao });
+      const campos = { tipo: $('mvTipo').value, valor: lido.valor, data: lido.data, observacao: lido.observacao };
+      if (mov.extra && campos.tipo !== 'deposito') campos.extra = false; // retirada nunca é "dinheiro extra"
+      await D.atualizarMovimento(mov.id, campos);
       $('movDialog').close(); toast('Registro atualizado.'); await atualizar(true);
     } catch (err) { $('mvErro').textContent = err.message; } finally { $('mvSalvar').disabled = false; }
   };
@@ -786,7 +790,7 @@
 
   async function iniciar() {
     const { data: { session } } = await db.auth.getSession();
-    if (!session) { location.href = './?v=20261209f'; return; }
+    if (!session) { location.href = './?v=20261213a'; return; }
     try {
       await carregarTudo(false);
       render();

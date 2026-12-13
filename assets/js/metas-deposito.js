@@ -1,4 +1,5 @@
-// Metas Financeiras — diálogo "Guardar dinheiro" (depósito) e "Retirar" (retirada), usado na página e na página inicial.
+// Metas Financeiras — diálogo "Guardar dinheiro" (depósito), "Retirar" (retirada) e "Dinheiro extra"
+// (depósito que soma no total, mas não conta como caixinha do dia), usado na página e na página inicial.
 (function () {
   'use strict';
   const C = window.MetasCore, D = window.MetasDados;
@@ -17,10 +18,10 @@
         '<button type="button" class="close" data-md-fechar aria-label="Fechar">×</button></div>' +
         '<label id="mdMetaLinha">Meta<select id="mdMeta"></select></label>' +
         '<div class="md-atalhos" id="mdAtalhos" role="group" aria-label="Valores rápidos"></div>' +
-        '<label id="mdOutroLinha" class="hidden">Outro valor (R$)<input id="mdValor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>' +
+        '<label id="mdOutroLinha" class="hidden"><span id="mdValorRotulo">Outro valor (R$)</span><input id="mdValor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>' +
         '<div class="grid"><label>Data<input id="mdData" type="date" required></label>' +
-        '<label>Observação <small>(opcional)</small><input id="mdObs" maxlength="300" placeholder="Ex.: sobra do serviço de hoje"></label></div>' +
-        '<p class="md-aviso">Registre só o dinheiro que você realmente separou para a meta.</p>' +
+        '<label><span id="mdObsRotulo">Observação <small>(opcional)</small></span><input id="mdObs" maxlength="300" placeholder="Ex.: sobra do serviço de hoje"></label></div>' +
+        '<p class="md-aviso" id="mdAviso">Registre só o dinheiro que você realmente separou para a meta.</p>' +
         '<p id="mdErro" class="msg" role="alert"></p>' +
         '<div class="actions"><button type="button" class="secondary" data-md-fechar>Cancelar</button>' +
         '<button type="submit" class="primary md-confirmar" id="mdConfirmar">Guardar</button></div>' +
@@ -41,8 +42,16 @@
   }
 
   function desenhar(refazerAtalhos = true) {
-    const retirada = estado.tipo === 'retirada';
-    dialogo.querySelector('#mdTitulo').textContent = retirada ? 'Retirar dinheiro' : 'Guardar dinheiro';
+    const retirada = estado.tipo === 'retirada', extra = estado.extra;
+    dialogo.querySelector('#mdTitulo').textContent = retirada ? 'Retirar dinheiro' : extra ? 'Dinheiro extra' : 'Guardar dinheiro';
+    // Dinheiro extra: valor livre (sem atalhos da caixinha) e "de onde veio" no lugar da observação.
+    dialogo.querySelector('#mdAtalhos').classList.toggle('hidden', extra);
+    dialogo.querySelector('#mdValorRotulo').textContent = extra ? 'Valor (R$)' : 'Outro valor (R$)';
+    dialogo.querySelector('#mdObsRotulo').innerHTML = extra ? 'De onde veio? <small>(opcional)</small>' : 'Observação <small>(opcional)</small>';
+    dialogo.querySelector('#mdObs').placeholder = extra ? 'Ex.: prêmio da corrida da Bruna' : 'Ex.: sobra do serviço de hoje';
+    dialogo.querySelector('#mdAviso').innerHTML = extra
+      ? 'Soma no total guardado da meta, mas <b>não conta como caixinha do dia</b>: o fechamento de hoje continua igual.'
+      : 'Registre só o dinheiro que você realmente separou para a meta.';
     const meta = estado.metas.find(m => m.id === estado.metaId);
     dialogo.querySelector('#mdEyebrow').textContent = meta ? meta.nome.toUpperCase() : 'META';
     dialogo.querySelector('#mdMetaLinha').classList.toggle('hidden', estado.metas.length < 2);
@@ -62,7 +71,7 @@
     dialogo.querySelector('#mdOutroLinha').classList.toggle('hidden', estado.atalho !== 'outro');
     const botao = dialogo.querySelector('#mdConfirmar');
     const v = valorAtual();
-    botao.textContent = (retirada ? 'Retirar' : 'Guardar') + (v > 0 ? ' ' + C.moeda(v) : '');
+    botao.textContent = (retirada ? 'Retirar' : extra ? 'Adicionar' : 'Guardar') + (v > 0 ? ' ' + C.moeda(v) : '');
     botao.classList.toggle('perigo', retirada);
     dialogo.querySelector('#mdData').max = C.hoje();
   }
@@ -75,17 +84,18 @@
     erro.textContent = '';
     const meta = estado.metas.find(m => m.id === estado.metaId);
     if (!meta) { erro.textContent = 'Escolha a meta.'; return; }
-    const lido = C.validarMovimento({ valor: valorAtual(), data: estado.data, observacao: estado.obs });
+    const obs = estado.extra && !estado.obs.trim() ? 'Dinheiro extra' : estado.obs;
+    const lido = C.validarMovimento({ valor: valorAtual(), data: estado.data, observacao: obs });
     if (lido.erro) { erro.textContent = lido.erro; return; }
     // Mesma operação repetida reaproveita a chave (não duplica); mudou algo, nova chave.
-    const assinatura = [meta.id, estado.tipo, lido.valor, lido.data, lido.observacao].join('|');
+    const assinatura = [meta.id, estado.tipo, estado.extra, lido.valor, lido.data, lido.observacao].join('|');
     if (assinatura !== estado.assinatura) { estado.assinatura = assinatura; estado.chave = D.novoId(); }
     estado.salvando = true; botao.disabled = true;
     const rotulo = botao.textContent; botao.textContent = 'Salvando…';
     try {
-      const r = await D.registrar({ meta_id: meta.id, tipo: estado.tipo, valor: lido.valor, data: lido.data, observacao: lido.observacao, chave: estado.chave });
+      const r = await D.registrar({ meta_id: meta.id, tipo: estado.tipo, valor: lido.valor, data: lido.data, observacao: lido.observacao, chave: estado.chave, extra: estado.extra });
       dialogo.close();
-      estado.aoSalvar?.(meta, { tipo: estado.tipo, valor: lido.valor, data: lido.data, repetido: r.repetido });
+      estado.aoSalvar?.(meta, { tipo: estado.tipo, extra: estado.extra, valor: lido.valor, data: lido.data, repetido: r.repetido });
     } catch (falha) {
       erro.textContent = falha.message;
       botao.textContent = rotulo;
@@ -94,7 +104,7 @@
     }
   }
 
-  /** abrir({ metas, metaId, tipo: 'deposito'|'retirada', valor, data, aoSalvar(meta, mov) }) */
+  /** abrir({ metas, metaId, tipo: 'deposito'|'retirada', extra, valor, data, aoSalvar(meta, mov) }) — extra: só depósito. */
   function abrir(opcoes) {
     const ativas = (opcoes.metas || []).filter(m => m.status === 'ativa' || m.status === 'pausada' || m.status === 'concluida');
     if (!ativas.length) return;
@@ -102,19 +112,21 @@
     const valorInicial = opcoes.valor != null && C.ATALHOS.includes(opcoes.valor) ? opcoes.valor : null;
     estado = {
       metas: ativas, metaId: opcoes.metaId && ativas.some(m => m.id === opcoes.metaId) ? opcoes.metaId : ativas[0].id,
-      tipo: opcoes.tipo === 'retirada' ? 'retirada' : 'deposito',
+      tipo: opcoes.tipo === 'retirada' && !opcoes.extra ? 'retirada' : 'deposito', extra: !!opcoes.extra,
       atalho: valorInicial ?? (opcoes.valor != null ? 'outro' : (opcoes.tipo === 'retirada' ? 'outro' : Math.min(...C.ATALHOS.filter(v => v >= 350)))),
       data: opcoes.data || C.hoje(), obs: '', aoSalvar: opcoes.aoSalvar, salvando: false, chave: D.novoId(), assinatura: ''
     };
     // Atalho padrão: o valor da meta diária, quando estiver entre os atalhos.
     const meta = ativas.find(m => m.id === estado.metaId);
-    if (opcoes.valor == null && opcoes.tipo !== 'retirada' && meta && C.ATALHOS.includes(Number(meta.meta_diaria))) estado.atalho = Number(meta.meta_diaria);
+    if (estado.extra) estado.atalho = 'outro';
+    else if (opcoes.valor == null && opcoes.tipo !== 'retirada' && meta && C.ATALHOS.includes(Number(meta.meta_diaria))) estado.atalho = Number(meta.meta_diaria);
     dialogo.querySelector('#mdData').value = estado.data;
     dialogo.querySelector('#mdObs').value = '';
     dialogo.querySelector('#mdValor').value = opcoes.valor != null && valorInicial == null ? String(opcoes.valor).replace('.', ',') : '';
     dialogo.querySelector('#mdErro').textContent = '';
     desenhar();
     dialogo.showModal();
+    if (estado.extra) dialogo.querySelector('#mdValor').focus();
   }
 
   window.MetasDeposito = { abrir };

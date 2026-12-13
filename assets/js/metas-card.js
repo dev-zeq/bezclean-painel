@@ -17,6 +17,15 @@
     ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10.7 10.7 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.1 6.1A17 17 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4-.8"/></svg>'
     : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
 
+  // "⋯" discreto ao lado do olho: opções pouco usadas, como o dinheiro extra (fora da caixinha do dia).
+  const botaoMais = () =>
+    '<span class="metas-card-mais"><button type="button" class="metas-card-olho" data-mais aria-haspopup="menu" aria-expanded="false" aria-controls="metasCardMenu" aria-label="Mais opções da meta">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>' +
+      '<span class="metas-card-menu" id="metasCardMenu" role="menu" hidden>' +
+        '<button type="button" role="menuitem" data-extra><b aria-hidden="true">＋</b><span>Dinheiro extra<small>Soma na meta, fora da caixinha do dia</small></span></button>' +
+        '<a role="menuitem" href="metas.html"><b aria-hidden="true">🎯</b><span>Ver metas</span></a>' +
+      '</span></span>';
+
   const botaoOlho = oculto => '<button type="button" class="metas-card-olho" data-olho aria-label="' + (oculto ? 'Mostrar valores' : 'Ocultar valores') + '" aria-pressed="' + oculto + '">' + olho(oculto) + '</button>';
   const barra = pct => '<div class="metas-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.floor(pct) + '" aria-label="Progresso da meta"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
 
@@ -43,7 +52,7 @@
         '<span class="fech-resumo ' + resumoClasse + '">' + resumoTexto + '</span></span>' +
         '<span class="pct">' + Math.floor(r.percentual) + '%</span>' +
         '<svg class="fech-seta" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
-        botaoOlho(oculto) + '</div>' +
+        botaoMais() + botaoOlho(oculto) + '</div>' +
       barra(r.percentual) +
       '<div id="fechDetalhe" class="fech-detalhe"' + (aberto ? '' : ' hidden') + '>' +
       '<div class="fech-grade">' +
@@ -76,13 +85,44 @@
     caixa.className = 'metas-card';
     caixa.innerHTML =
       '<div class="metas-card-topo"><a href="metas.html" title="Abrir Metas Financeiras">🎯 ' + esc(atual.nome) + '</a>' +
-      '<span class="pct">' + Math.floor(r.percentual) + '%</span>' + botaoOlho(oculto) + '</div>' +
+      '<span class="pct">' + Math.floor(r.percentual) + '%</span>' + botaoMais() + botaoOlho(oculto) + '</div>' +
       barra(r.percentual) +
       '<div class="metas-card-info"><span>' + (conta
         ? 'Hoje <b>' + D.dinheiro(r.guardadoHoje) + '</b> de ' + D.dinheiro(r.metaDiaria) + (r.puladoHoje && r.guardadoHoje <= 0 ? ' · caixinha pulada' : r.faltaHoje > 0 ? ' · faltam <b>' + D.dinheiro(r.faltaHoje) + '</b>' : ' · meta do dia atingida ✓')
         : 'Hoje não conta na meta · guardado <b>' + D.dinheiro(r.acumulado) + '</b>') + '</span>' +
       '<span class="metas-card-botoes"><button type="button" class="mt-btn primario" data-guardar>＋ Guardar</button><a class="metas-card-link" href="metas.html">Ver metas</a></span></div>' +
       (aviso ? '<div class="metas-card-info"><span><b>' + esc(aviso.titulo) + '.</b> ' + esc(aviso.texto) + '</span><button type="button" class="mt-btn secundario" data-visto="' + aviso.tipo + '">Ok</button></div>' : '');
+  }
+
+  function ligarMenu() {
+    const botao = caixa.querySelector('[data-mais]'), menu = caixa.querySelector('#metasCardMenu');
+    if (!botao || !menu) return;
+    const itens = () => [...menu.querySelectorAll('[role="menuitem"]')];
+    const fechar = (focar = false) => {
+      menu.hidden = true; botao.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', fora, true);
+      if (focar) botao.focus();
+    };
+    const fora = e => { if (!e.target.closest('.metas-card-mais')) fechar(); };
+    botao.onclick = () => {
+      if (!menu.hidden) return fechar();
+      menu.hidden = false; botao.setAttribute('aria-expanded', 'true');
+      document.addEventListener('pointerdown', fora, true);
+      itens()[0].focus();
+    };
+    menu.onkeydown = e => {
+      const lista = itens(), i = lista.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); fechar(true); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); lista[(i + (e.key === 'ArrowDown' ? 1 : -1) + lista.length) % lista.length].focus(); }
+      else if (e.key === 'Tab') fechar();
+    };
+    menu.querySelector('[data-extra]').onclick = () => {
+      fechar();
+      window.MetasDeposito.abrir({
+        metas, metaId: atual.id, tipo: 'deposito', extra: true,
+        aoSalvar: async (_m, mov) => { await carregar(); celebrar(); toastCard(mov.repetido ? 'Esse valor já estava salvo.' : 'Dinheiro extra adicionado à meta! 💪'); }
+      });
+    };
   }
 
   function celebrar() {
@@ -101,6 +141,7 @@
       metas, metaId: atual.id, tipo: 'deposito',
       aoSalvar: async () => { await carregar(); celebrar(); }
     });
+    ligarMenu();
     const visto = caixa.querySelector('[data-visto]');
     if (visto) visto.onclick = () => { D.marcarLembreteVisto(visto.dataset.visto); render(); };
   }
