@@ -19,13 +19,12 @@ Quem tem acesso à Agenda Bez Clean vê nome, endereço e telefone dos clientes.
 3. Segredos da Edge Function (Project Settings > Edge Functions > Secrets):
    - `GOOGLE_CALENDAR_ID`: `45ba5ab9ff341501ef88322042e19f26dd675232b55ba7cd5bc97d675ff60d84@group.calendar.google.com`
    - `GOOGLE_SERVICE_ACCOUNT_JSON`: o conteúdo inteiro do arquivo JSON da chave
-   - `SYNC_SECRET`: um texto aleatório longo
 4. Publicar a função `agenda-google-sync` e aplicar a migração `20261214120000_agenda_google_sync.sql`.
-5. Segredos do Vault, no SQL Editor (o mesmo `SYNC_SECRET` do passo 3):
+5. Segredos do Vault, no SQL Editor. O segredo do gatilho é gerado no próprio banco e a função o lê pela `agenda_google_sync_segredo` (só `service_role`), então ninguém precisa digitá-lo:
 
 ```sql
 select vault.create_secret('https://qunaqtxadifmwbmycqum.supabase.co/functions/v1/agenda-google-sync', 'agenda_sync_url');
-select vault.create_secret('<mesmo SYNC_SECRET>', 'agenda_sync_secret');
+select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'agenda_sync_secret');
 ```
 
 6. Primeira carga: `select public.agenda_google_sync_avisar('{"modo":"completo"}'::jsonb);` e conferir em `net._http_response` e nos logs da função.

@@ -1,6 +1,7 @@
 // Edge Function agenda-google-sync: leva os atendimentos do painel para a "Agenda Bez Clean" no Google.
 // Mão única (painel -> Google). Chamada pelo banco (pg_net) a cada mudança em agendamentos/itens
-// e uma vez por dia pelo pg_cron com {"modo":"completo"}. Só aceita o header x-sync-secret correto.
+// e uma vez por dia pelo pg_cron com {"modo":"completo"}. Só aceita o header x-sync-secret correto
+// (SYNC_SECRET, ou o segredo agenda_sync_secret do Vault lido pela função agenda_google_sync_segredo).
 import { deveExistir, eventoId, eventosParaApagar, idValido, janela, montarEvento } from "./core.mjs";
 
 const json = (status, body) => new Response(JSON.stringify(body), {
@@ -112,6 +113,14 @@ function criarBanco(env, upstream) {
     return res.json();
   }
   return {
+    // Segredo do gatilho guardado no Vault (função só para service_role).
+    async segredo() {
+      const res = await upstream(env.url + "/rest/v1/rpc/agenda_google_sync_segredo", {
+        method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: "{}"
+      });
+      if (!res.ok) throw new Error("Não foi possível ler o segredo (" + res.status + ").");
+      return (await res.json()) || "";
+    },
     async um(id) { return (await ler("id=eq." + id))[0] || null; },
     async ativos(inicio, fim) {
       return ler("excluido_em=is.null&status=neq.cancelado" +
@@ -123,6 +132,7 @@ function criarBanco(env, upstream) {
 export function createHandler(env, upstream = fetch, agora = () => Date.now()) {
   const google = criarGoogle(env, upstream, agora);
   const banco = env.url && env.key ? criarBanco(env, upstream) : null;
+  let segredo = env.secret || "";
 
   async function sincronizarUm(id) {
     const a = await banco.um(id);
@@ -148,9 +158,13 @@ export function createHandler(env, upstream = fetch, agora = () => Date.now()) {
   }
 
   return async (request) => {
-    if (!env.secret || !banco || !env.calendarId || !env.serviceAccount) return json(503, { error: "Configuração incompleta." });
+    if (!banco || !env.calendarId || !env.serviceAccount) return json(503, { error: "Configuração incompleta." });
     if (request.method !== "POST") return json(405, { error: "Use POST." });
-    if (!mesmoSegredo(request.headers.get("x-sync-secret") || "", env.secret)) return json(401, { error: "Não autorizado." });
+    if (!segredo) {
+      try { segredo = await banco.segredo(); } catch (e) { console.error("agenda-google-sync", e); }
+      if (!segredo) return json(503, { error: "Segredo não configurado." });
+    }
+    if (!mesmoSegredo(request.headers.get("x-sync-secret") || "", segredo)) return json(401, { error: "Não autorizado." });
     let corpo;
     try { corpo = await request.json(); } catch { return json(400, { error: "JSON inválido." }); }
     try {

@@ -3,8 +3,8 @@
 -- (pg_net, assíncrono, só depois do commit). Uma conferência diária às 06:00 (horário de Brasília)
 -- corrige o que tiver falhado. A URL e o segredo ficam no Vault, nunca neste arquivo:
 -- veja supabase/agenda-google-sync.md.
-create extension if not exists pg_net;
-create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_cron with schema pg_catalog;
 
 create or replace function public.agenda_google_sync_avisar(p_corpo jsonb)
 returns void
@@ -33,6 +33,19 @@ exception when others then
 end;
 $$;
 revoke all on function public.agenda_google_sync_avisar(jsonb) from public, anon, authenticated;
+
+-- A Edge Function lê o mesmo segredo para conferir o header. Só service_role pode chamar.
+create or replace function public.agenda_google_sync_segredo()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select decrypted_secret from vault.decrypted_secrets where name = 'agenda_sync_secret';
+$$;
+revoke all on function public.agenda_google_sync_segredo() from public, anon, authenticated;
+grant execute on function public.agenda_google_sync_segredo() to service_role;
 
 create or replace function public.agendamentos_avisar_google()
 returns trigger

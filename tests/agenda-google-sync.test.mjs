@@ -38,6 +38,7 @@ function simulador({ linhas = [], eventos = new Map(), falhaPut = false } = {}) 
       assert.match(String(opts.body), /assertion=[\w-]+\.[\w-]+\.[\w-]+/);
       return Response.json({ access_token: "tok", expires_in: 3600 });
     }
+    if (url === "https://db.example.test/rest/v1/rpc/agenda_google_sync_segredo") return Response.json("do-vault");
     if (url.startsWith("https://db.example.test/rest/v1/agendamentos")) {
       assert.equal(opts.headers.apikey, "sb_secret_x");
       assert.equal(opts.headers.Authorization, undefined);
@@ -164,4 +165,13 @@ test("conferência completa segue em frente e avisa quando o Google falha", asyn
   const corpo = await r.json();
   assert.equal(corpo.salvos, 0);
   assert.equal(corpo.erros[0].id, ID);
+});
+
+test("sem SYNC_SECRET usa o segredo do Vault", async () => {
+  const sim = simulador({ linhas: [atendimento()] });
+  const env = { secret: "", url: "https://db.example.test", key: "sb_secret_x", calendarId: CAL, serviceAccount: await contaFalsa() };
+  const h = createHandler(env, sim.upstream);
+  assert.equal((await h(pedido({ agendamento_id: ID }, "outro"))).status, 401);
+  assert.equal((await h(pedido({ agendamento_id: ID }, "do-vault"))).status, 200);
+  assert.equal(sim.chamadas.filter(c => c.url.includes("/rpc/")).length, 1, "segredo lido uma vez");
 });
