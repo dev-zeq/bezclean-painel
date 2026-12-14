@@ -78,6 +78,8 @@ test("monta título, local e descrição do evento", () => {
   assert.match(e.id, /^[0-9a-v]+$/);
   assert.equal(e.summary, "Maria Souza (Higienização de sofá)");
   assert.equal(e.location, "Rua A, 10, Centro, Itapema");
+  assert.equal(montarEvento(atendimento({ endereco: "Rua 432, 1230, Morretes, Itapema", bairro: "Morretes", cidade: "Itapema" })).location,
+    "Rua 432, 1230, Morretes, Itapema");
   assert.equal(e.start.dateTime, "2026-12-15T12:00:00.000Z");
   assert.equal(e.extendedProperties.private.bezclean_id, ID);
   assert.match(e.description, /Itens: 1× Sofá 3 lugares \+ 4× Almofada/);

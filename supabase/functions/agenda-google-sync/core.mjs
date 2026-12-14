@@ -36,7 +36,11 @@ export function titulo(a) {
 }
 
 export function local(a) {
-  const partes = [a.endereco, a.bairro, a.cidade].map(limpo).filter(Boolean);
+  const partes = [];
+  for (const p of [a.endereco, a.bairro, a.cidade].map(limpo).filter(Boolean)) {
+    // Endereço que já traz o bairro ou a cidade não os repete.
+    if (!partes.some(q => q.toLowerCase().includes(p.toLowerCase()))) partes.push(p);
+  }
   if (partes.length) return partes.join(", ");
   return [a.apartamentos?.edificio, a.apartamentos?.endereco].map(limpo).filter(Boolean).join(", ");
 }
