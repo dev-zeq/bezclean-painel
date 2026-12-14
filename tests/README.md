@@ -43,3 +43,5 @@ No formulário de agendamento direto, adicione um sofá e uma poltrona. Com a Of
 `node --test tests/metas-core.test.cjs tests/metas-assistente.test.mjs`: cálculos das Metas Financeiras e ferramentas do Assistente. `node --test supabase/testes/metas-financeiras.test.mjs`: migração, RLS e regras em Postgres local (PGlite).
 
 `node --test tests/metas-distribuicao.test.cjs`: divisão 35/65, fechamento, pendente, resumos e previsão por média. `node --test supabase/testes/metas-distribuicao.test.mjs`: migração, gatilho de pagamento, fechamento sem contar em dobro, proteções e RLS em Postgres local.
+
+`node --test tests/agenda-google-sync.test.mjs`: evento do Google Agenda montado a partir do atendimento, segredo do gatilho, criar/atualizar/apagar e conferência diária, com banco e Google simulados.
