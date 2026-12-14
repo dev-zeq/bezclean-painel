@@ -189,7 +189,8 @@ if (import.meta.main) {
     secret: get("SYNC_SECRET"),
     url: get("SUPABASE_URL"),
     key: key || get("SUPABASE_SERVICE_ROLE_KEY"),
-    calendarId: get("GOOGLE_CALENDAR_ID"),
+    // Agenda Bez Clean; GOOGLE_CALENDAR_ID troca a agenda sem novo deploy.
+    calendarId: get("GOOGLE_CALENDAR_ID") || "45ba5ab9ff341501ef88322042e19f26dd675232b55ba7cd5bc97d675ff60d84@group.calendar.google.com",
     serviceAccount: get("GOOGLE_SERVICE_ACCOUNT_JSON")
   }));
 }

@@ -17,7 +17,7 @@ Quem tem acesso à Agenda Bez Clean vê nome, endereço e telefone dos clientes.
 1. Google Cloud, projeto `bez-clean-agenda`: API do Google Agenda ligada e conta de serviço `agenda-sync@bez-clean-agenda.iam.gserviceaccount.com` com chave JSON.
 2. Google Agenda: compartilhar a Agenda Bez Clean com esse e-mail, permissão "Fazer alterações nos eventos".
 3. Segredos da Edge Function (Project Settings > Edge Functions > Secrets):
-   - `GOOGLE_CALENDAR_ID`: `45ba5ab9ff341501ef88322042e19f26dd675232b55ba7cd5bc97d675ff60d84@group.calendar.google.com`
+   - `GOOGLE_CALENDAR_ID` (opcional): sem ele a função usa a Agenda Bez Clean (`45ba5ab9ff341501ef88322042e19f26dd675232b55ba7cd5bc97d675ff60d84@group.calendar.google.com`)
    - `GOOGLE_SERVICE_ACCOUNT_JSON`: o conteúdo inteiro do arquivo JSON da chave
 4. Publicar a função `agenda-google-sync` e aplicar a migração `20261214120000_agenda_google_sync.sql`.
 5. Segredos do Vault, no SQL Editor. O segredo do gatilho é gerado no próprio banco e a função o lê pela `agenda_google_sync_segredo` (só `service_role`), então ninguém precisa digitá-lo:
