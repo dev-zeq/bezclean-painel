@@ -3,8 +3,8 @@
 ## Agenda do painel no Google Agenda — 14/12/2026
 
 - Os atendimentos ativos passam a aparecer sozinhos na **Agenda Bez Clean** do Google, em mão única (painel → Google). Cada mudança em `agendamentos` ou nos itens avisa a nova Edge Function `agenda-google-sync` pelo `pg_net`; uma conferência diária às 06:00 corrige falhas. Cancelado ou na lixeira sai do Google; eventos feitos à mão na agenda nunca são apagados. Detalhes e configuração em [Sincronização com o Google Agenda](supabase/agenda-google-sync.md).
-- Migração `20261214120000` instala `pg_net` e `pg_cron`, cria dois gatilhos e uma tarefa diária. Sem os segredos do Vault o gatilho não faz nada. Reversão em `supabase/agenda_google_sync_rollback.sql`. **Aguardando aprovação para aplicar em produção.**
-- Testes: 8 em `tests/agenda-google-sync.test.mjs` (evento, segredo, criar/atualizar/apagar, conferência). Migração e reversão conferidas em Postgres local com `pg_net`, Vault e `pg_cron` simulados.
+- Migração `20261214120000` instala `pg_net` e `pg_cron`, cria dois gatilhos e uma tarefa diária. Sem os segredos do Vault o gatilho não faz nada. Reversão em `supabase/agenda_google_sync_rollback.sql`. **Aplicada em produção em 14/12/2026** (projeto `bezclean-painel`), com a função `agenda-google-sync` publicada e os segredos do Vault criados. Primeira carga: 13 atendimentos de 13/12 a 26/01 na Agenda Bez Clean, sem erros.
+- Testes: 9 em `tests/agenda-google-sync.test.mjs` (evento, segredo, criar/atualizar/apagar, conferência). Migração e reversão conferidas em Postgres local com `pg_net`, Vault e `pg_cron` simulados.
 
 ## Fechamento: recebimento conta no dia do serviço — 06/12/2026
 
