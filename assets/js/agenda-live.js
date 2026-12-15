@@ -84,6 +84,14 @@ function openAgendaBlock() {
 function renderAgendaContent(start, state = "ready") {
   const UI = BezAgendaUI;
   const box = $("agendaContent");
+  clearTimeout(renderAgendaContent.nextRefresh);
+  if (state === "ready") {
+    const now = Date.now();
+    const boundaries = agendaEvents.map(event => new Date(event.inicio_em).getTime() + 30 * 60000).filter(value => Number.isFinite(value) && value > now);
+    if (boundaries.length) {
+      renderAgendaContent.nextRefresh = setTimeout(() => renderAgendaContent(start), Math.min(2147483647, Math.min(...boundaries) - now + 50));
+    }
+  }
   UI.SummaryHeader.render($("summaryContainer"), {
     mode: calendarMode, events: agendaEvents, loading: state === "loading", error: state === "error"
   }, {
@@ -136,3 +144,4 @@ function renderAgendaContent(start, state = "ready") {
     UI.MonthView.render(box, { ...props, monthDate: start, selectedDateKey: selectedAgendaDay() }, actions);
   }
 }
+
