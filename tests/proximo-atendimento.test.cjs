@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+require('../proposta-agenda/js/time-utils.js');
+const summary = globalThis.BezTime.computeSummary;
+const event = (id, start, status = 'confirmado') => ({ id, status, inicio_em: `2026-12-15T${start}:00-03:00`, fim_em: '2026-12-15T16:00:00-03:00' });
+const events = [event('primeiro', '10:30'), event('segundo', '14:00')];
+assert.equal(summary(events, new Date('2026-12-15T10:31:00-03:00')).nextEvent.id, 'primeiro');
+assert.equal(summary(events, new Date('2026-12-15T10:59:59-03:00')).nextEvent.id, 'primeiro');
+assert.equal(summary(events, new Date('2026-12-15T11:00:00-03:00')).nextEvent.id, 'segundo');
+assert.equal(summary([event('primeiro', '10:30', 'concluido'), events[1]], new Date('2026-12-15T10:31:00-03:00')).nextEvent.id, 'segundo');
+console.log('Regra dos 30 minutos: OK');
