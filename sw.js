@@ -1,5 +1,5 @@
 // Ao publicar uma versão nova, altere somente esta constante e use o mesmo valor nos links dos HTML.
-const APP_VERSION = "20261213b";
+const APP_VERSION = "20261215mapa";
 const CACHE_NAME = `bezclean-painel-${APP_VERSION}-avaliacao`;
 const asset = path => `${path}?v=${APP_VERSION}`;
 const APP_SHELL = [
@@ -91,4 +91,5 @@ self.addEventListener("fetch", event => {
     event.request.mode === "navigate" ? caches.match("/") : Response.error()
   ))));
 });
+
 

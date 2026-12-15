@@ -380,8 +380,8 @@
       else if (ev.status === "confirmado") confirmedCount += 1;
     });
 
-    const upcoming = active.filter(ev => ev.status !== "concluido" && new Date(ev.fim_em) > now);
-    const nextEvent = upcoming.find(ev => new Date(ev.inicio_em) >= now) || upcoming[0] || null;
+    const upcoming = active.filter(ev => ev.status !== "concluido" && Number.isFinite(new Date(ev.inicio_em).getTime()) && new Date(ev.inicio_em).getTime() + 30 * 60 * 1000 > now.getTime());
+    const nextEvent = upcoming[0] || null;
 
     return {
       count: active.length,
@@ -520,3 +520,4 @@
     trackPosition: trackPosition
   };
 });
+
