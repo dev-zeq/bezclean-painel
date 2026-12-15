@@ -81,6 +81,45 @@ function openAgendaBlock() {
   $("blockDialog").showModal();
 }
 
+// A cidade é sempre confirmada pela equipe. Uma pesquisa textual de mapa não prova o destino.
+function openQuickNavigation(event) {
+  const existing = document.getElementById("quickNavigationDialog");
+  if (existing) existing.remove();
+  const dialog = document.createElement("dialog");
+  dialog.id = "quickNavigationDialog";
+  dialog.innerHTML = '<form class="modal-card compact" method="dialog">' +
+    '<div class="modal-heading"><div><p class="eyebrow">ENDEREÇO DO ATENDIMENTO</p><h2>Abrir no mapa</h2></div><button class="icon-button" value="cancel" aria-label="Fechar">×</button></div>' +
+    '<p>Confira rua, número e cidade antes de sair. A busca pode mostrar mais de um resultado.</p>' +
+    '<div class="form-grid"><label class="full">Endereço<input name="address" required></label>' +
+    '<label class="full">Cidade<input name="city" required placeholder="Ex.: Camboriú"></label></div>' +
+    '<p class="form-message" role="status"></p>' +
+    '<div class="modal-actions wrap"><button type="button" class="secondary" data-app="maps">Google Maps</button>' +
+    '<button type="button" class="primary" data-app="waze">Waze</button></div></form>';
+  document.body.append(dialog);
+  const address = dialog.querySelector('[name="address"]');
+  const city = dialog.querySelector('[name="city"]');
+  const value = event.endereco || event.apartamentos?.endereco || "";
+  address.value = [value, event.bairro].filter(Boolean).join(", ");
+  // Não usar cidade do cadastro do cliente: o serviço pode ser em outro endereço.
+  const detected = event.cidade || (value && AgendaCore.detectCity(value)?.name) || "";
+  city.value = detected;
+  dialog.querySelectorAll('[data-app]').forEach(button => button.addEventListener('click', () => {
+    if (!address.reportValidity() || !city.reportValidity()) return;
+    const query = [address.value.trim(), city.value.trim(), "Brasil"].filter(Boolean).join(", ");
+    const url = button.dataset.app === "waze"
+      ? "https://waze.com/ul?q=" + encodeURIComponent(query) + "&utm_source=bezclean"
+      : UIMapUrl(query);
+    window.open(url, "_blank", "noopener,noreferrer");
+    dialog.querySelector('[role="status"]').textContent = "Confira o resultado e o ponto no mapa antes de iniciar a rota.";
+  }));
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+
+function UIMapUrl(query) {
+  return BezAgendaUI.shared.mapsUrl(query);
+}
+
 function renderAgendaContent(start, state = "ready") {
   const UI = BezAgendaUI;
   const box = $("agendaContent");
@@ -101,7 +140,7 @@ function renderAgendaContent(start, state = "ready") {
       const url = UI.shared.whatsappUrl(phone, "Olá! Aqui é da Bez Clean, confirmando seu atendimento às " + time(event.inicio_em) + ".");
       if (url) window.open(url, "_blank", "noopener,noreferrer");
     },
-    onQuickMap: event => window.open(UI.shared.mapsUrl(event.endereco), "_blank", "noopener,noreferrer")
+    onQuickMap: openQuickNavigation
   });
 
   if (state === "loading") return UI.StateViews.renderLoading(box);
