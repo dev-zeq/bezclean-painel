@@ -10,3 +10,7 @@ verify_jwt = false
 [functions.whatsapp-piloto]
 # O webhook valida a assinatura da Meta.
 verify_jwt = false
+
+[functions.agenda-google-sync]
+# Chamada pelo banco (pg_net/pg_cron); a função valida o header x-sync-secret.
+verify_jwt = false
