@@ -780,7 +780,12 @@
     },
 
     async pagamento(payload) {
-      const { data, error } = await panelSupabase.from("agendamentos").update({ status_pagamento: payload.status_pagamento })
+      const changes = { status_pagamento: payload.status_pagamento };
+      if (changes.status_pagamento === "pago") {
+        changes.forma_pagamento = await choosePaymentMethod();
+        if (!changes.forma_pagamento) return null;
+      }
+      const { data, error } = await panelSupabase.from("agendamentos").update(changes)
         .eq("id", payload.agendamento_id).eq("status_pagamento", payload.anterior).select("id").maybeSingle();
       if (error) throw new Error(errorText(error, "Não foi possível marcar o pagamento."));
       if (!data) throw new Error("O pagamento mudou desde a pergunta. Abra a Agenda e confira.");
@@ -789,8 +794,20 @@
     },
 
     async concluir(payload) {
-      const { data, error } = await panelSupabase.from("agendamentos").update({ status: "concluido" })
-        .eq("id", payload.agendamento_id).eq("status", payload.status_atual).select("id").maybeSingle();
+      const { data: appointment, error: lookupError } = await panelSupabase.from("agendamentos")
+        .select("tipo,status_pagamento,forma_pagamento").eq("id", payload.agendamento_id)
+        .eq("status", payload.status_atual).is("excluido_em", null).maybeSingle();
+      if (lookupError) throw new Error(errorText(lookupError, "Não foi possível carregar o atendimento."));
+      if (!appointment) throw new Error("O atendimento mudou desde a pergunta. Abra a Agenda e confira.");
+      const changes = { status: "concluido" };
+      if (completionNeedsPaymentMethod(appointment)) {
+        changes.forma_pagamento = await choosePaymentMethod(appointment.forma_pagamento || "");
+        if (!changes.forma_pagamento) return null;
+      }
+      const { data, error } = await panelSupabase.from("agendamentos").update(changes)
+        .eq("id", payload.agendamento_id).eq("status", payload.status_atual)
+        .eq("tipo", appointment.tipo).eq("status_pagamento", appointment.status_pagamento)
+        .is("excluido_em", null).select("id").maybeSingle();
       if (error) throw new Error(errorText(error, "Não foi possível concluir."));
       if (!data) throw new Error("O atendimento mudou desde a pergunta. Abra a Agenda e confira.");
       let message = "Atendimento concluído.";
@@ -942,6 +959,12 @@
       errorBox.textContent = "";
       try {
         const result = await ACTION_EXECUTORS[action.tipo](action.payload || {});
+        if (!result) {
+          confirm.textContent = confirmLabel;
+          confirm.disabled = cancel.disabled = false;
+          busy = false;
+          return;
+        }
         let extra = null;
         if (result.appointmentId) {
           extra = document.createElement(onAgenda ? "button" : "a");

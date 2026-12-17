@@ -93,6 +93,7 @@ const records = {
   ...metasSeed, ...distSeed
 };
 records.agendamentos.push(...receitasSeed);
+const receipts = new Map();
 
 const to64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 const user = { id: owner, aud: "authenticated", role: "authenticated", email: "teste@example.test", app_metadata: {}, user_metadata: {} };
@@ -334,6 +335,18 @@ async function api(request, url) {
     return Response.json("ok");
   }
   if (request.headers.get("authorization") !== "Bearer " + token) return new Response(null, { status: 401 });
+  if (path === "/rest/v1/rpc/emitir_recibo") {
+    const { p_agendamento_id, p_forma_pagamento } = await request.json();
+    const appointment = records.agendamentos.find(item => item.id === p_agendamento_id && !item.excluido_em);
+    if (appointment?.status_pagamento !== "pago") {
+      return Response.json({ message: "O atendimento precisa estar pago." }, { status: 400 });
+    }
+    appointment.forma_pagamento ||= p_forma_pagamento;
+    if (!receipts.has(appointment.id)) {
+      receipts.set(appointment.id, { recibo_ano: +dateKey(new Date()).slice(0, 4), recibo_numero: receipts.size + 1 });
+    }
+    return Response.json({ ...receipts.get(appointment.id), forma_pagamento: appointment.forma_pagamento, pago_em: appointment.pago_em });
+  }
   if (path === "/rest/v1/rpc/agendamento_salvar_direto") {
     const { p_id, p_edicao, p_agendamento, p_itens, p_novo_cliente } = await request.json();
     const old = records.agendamentos.find(item => item.id === p_id && !item.excluido_em);
@@ -387,7 +400,13 @@ async function api(request, url) {
   }
   if (request.method === "PATCH") {
     const payload = await request.json();
-    rows.forEach(row => Object.assign(row, payload));
+    rows.forEach(row => {
+      const previous = row.status_pagamento;
+      Object.assign(row, payload);
+      if (table !== "agendamentos") return;
+      if (payload.status === "concluido" && row.tipo === "estofados" && previous === "pendente") row.status_pagamento = "pago";
+      if (previous !== row.status_pagamento) row.pago_em = row.status_pagamento === "pago" ? new Date().toISOString() : null;
+    });
   }
   if (request.method === "DELETE") records[table] = records[table].filter(row => !rows.includes(row));
   if (!url.searchParams.has("select")) return new Response(null, { status: 204 });
@@ -399,15 +418,14 @@ async function api(request, url) {
 async function staticFile(path) {
   const name = path === "/" ? "/index.html" : path;
   const file = resolve(repo, "." + name);
-  if (!file.startsWith(repo + sep) || !/^\/((index|clientes|orcamentos|configuracoes|campanhas|mensagens|tabela-precos|metas)\.html$|(assets|proposta-agenda)\/)/.test(name)) {
+  if (!file.startsWith(repo + sep) || !/^\/((index|clientes|orcamentos|configuracoes|campanhas|mensagens|tabela-precos|metas)\.html$|pwa\.js$|(assets|proposta-agenda)\/)/.test(name)) {
     return new Response("Prévia local da Agenda", { status: 404 });
   }
   const content = await readFile(file, "utf8");
   const html = name.endsWith(".html");
   let body = content;
   if (html) {
-    body = body.replace(/<script src="\/pwa\.js[^"]*"><\/script>/, "")
-      .replace('<h1>Entrar no painel</h1>', '<h1>Entrar na prévia</h1><p>Use teste@example.test e a senha agenda-teste.</p>')
+    body = body.replace('<h1>Entrar no painel</h1>', '<h1>Entrar na prévia</h1><p>Use teste@example.test e a senha agenda-teste.</p>')
       .replace('<div class="page" id="agenda">', '<div class="page" id="agenda"><p role="note">Prévia local com dados fictícios. Alterações são descartadas ao reiniciar.</p>');
     if (process.env.BEZ_PREVIEW_SDK) body = body.replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", "/preview-supabase.js");
   }
