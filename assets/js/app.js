@@ -176,14 +176,22 @@ $("completeBtn").onclick=async()=>{
   const button=$("completeBtn");
   button.disabled=true;
   try{
-    const {data,error}=await db.from("agendamentos").update({status:"concluido"})
-      .eq("id",appointment.id).eq("status",appointment.status).select("id").maybeSingle();
+    const changes = { status: "concluido" };
+    if (completionNeedsPaymentMethod(appointment)) {
+      changes.forma_pagamento = await choosePaymentMethod(appointment.forma_pagamento || "");
+      if (!changes.forma_pagamento) return;
+    }
+    const {data,error}=await db.from("agendamentos").update(changes)
+      .eq("id",appointment.id).eq("status",appointment.status)
+      .eq("tipo",appointment.tipo).eq("status_pagamento",appointment.status_pagamento)
+      .select("status,status_pagamento,forma_pagamento,pago_em").maybeSingle();
     if(error||!data){
       $("appointmentReviewStatus").textContent=ManageCore.friendlyError(error,"Não foi possível concluir. Reabra o atendimento e tente novamente.");
       return;
     }
     if(currentAppointment===appointment&&$("detailsDialog").open){
-      appointment.status="concluido";
+      Object.assign(appointment, data);
+      renderReceiptButton(appointment);
       const badge=$("detailsContent").querySelector(".status");
       badge.className="status concluido";
       badge.textContent="Concluído";

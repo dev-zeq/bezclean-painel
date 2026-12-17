@@ -45,3 +45,9 @@ No formulário de agendamento direto, adicione um sofá e uma poltrona. Com a Of
 `node --test tests/metas-distribuicao.test.cjs`: divisão 35/65, fechamento, pendente, resumos e previsão por média. `node --test supabase/testes/metas-distribuicao.test.mjs`: migração, gatilho de pagamento, fechamento sem contar em dobro, proteções e RLS em Postgres local.
 
 `node --test tests/agenda-google-sync.test.mjs`: evento do Google Agenda montado a partir do atendimento, segredo do gatilho, criar/atualizar/apagar e conferência diária, com banco e Google simulados.
+
+## Recibos da Agenda
+
+Rode `node --test tests/recibos*.test.cjs`. Com `@electric-sql/pglite` disponível, o teste de banco executa a migração e o rollback em um Postgres em memória e verifica permissões, sequência anual e reemissão.
+
+Na prévia da Agenda, abra um atendimento de teste, marque como pago e escolha a forma de pagamento. Abra o recibo, confira a impressão e reabra para verificar que o número foi mantido.

@@ -77,6 +77,7 @@ async function openDetails(id, { signal, onError = toast } = {}) {
   if (block) $("detailsContent").insertAdjacentHTML("beforeend", '<p class="trash-note">' + esc(block) + "</p>");
   renderWayNoticeBox(data);
   renderPaymentBox(data);
+  renderReceiptButton(data);
   $("detailsDialog").showModal();
 }
 
@@ -85,6 +86,36 @@ async function openDetails(id, { signal, onError = toast } = {}) {
 // Faxinas e apartamentos podem pagar depois: a equipe marca aqui.
 
 const PAYMENT_LABELS = { pendente: "Pendente", parcial: "Pago em parte", pago: "Pago" };
+
+function renderReceiptButton(appointment) {
+  $("downloadReceiptBtn").hidden = appointment.status_pagamento !== "pago";
+  $("receiptStatus").textContent = "";
+}
+
+$("downloadReceiptBtn").onclick = async () => {
+  const button = $("downloadReceiptBtn");
+  const appointment = currentAppointment;
+  if (appointment?.status_pagamento !== "pago") return;
+  button.disabled = true;
+  $("receiptStatus").textContent = "";
+  try {
+    const method = appointment.forma_pagamento || await choosePaymentMethod();
+    if (!method || currentAppointment !== appointment || !$("detailsDialog").open) return;
+    const { data, error } = await db.rpc("emitir_recibo", {
+      p_agendamento_id: appointment.id,
+      p_forma_pagamento: method
+    }).single();
+    if (error || !data) throw error || Error("Recibo indisponível.");
+    Object.assign(appointment, data);
+    if (currentAppointment === appointment && $("detailsDialog").open) openReceiptPreview(appointment);
+  } catch {
+    if (currentAppointment === appointment) {
+      $("receiptStatus").textContent = "Não foi possível emitir o recibo. Reabra o atendimento e tente novamente.";
+    }
+  } finally {
+    button.disabled = false;
+  }
+};
 
 function renderPaymentBox(appointment) {
   if (appointment.tipo === "estofados" || appointment.status === "cancelado") return;
@@ -104,19 +135,35 @@ function renderPaymentBox(appointment) {
   select.onchange = async () => {
     const previous = appointment.status_pagamento || "pendente", next = select.value;
     select.disabled = true;
-    status.textContent = "Salvando…";
-    const { data, error } = await db.from("agendamentos").update({ status_pagamento: next })
-      .eq("id", appointment.id).eq("status_pagamento", previous).select("id").maybeSingle();
-    select.disabled = false;
-    if (error || !data) {
+    try {
+      const changes = { status_pagamento: next };
+      if (next === "pago") {
+        changes.forma_pagamento = await choosePaymentMethod(appointment.forma_pagamento || "");
+        if (!changes.forma_pagamento) {
+          select.value = previous;
+          return;
+        }
+      }
+      status.textContent = "Salvando…";
+      const { data, error } = await db.from("agendamentos").update(changes)
+        .eq("id", appointment.id).eq("status_pagamento", previous)
+        .select("status_pagamento,forma_pagamento,pago_em").maybeSingle();
+      if (error || !data) {
+        select.value = previous;
+        status.textContent = error ? ManageCore.friendlyError(error, "Não foi possível salvar.") : "O pagamento mudou. Reabra o atendimento.";
+        return;
+      }
+      Object.assign(appointment, data);
+      if (currentAppointment === appointment) renderReceiptButton(appointment);
+      status.textContent = "Salvo.";
+      toast("Pagamento: " + PAYMENT_LABELS[next] + ".");
+      loadAgenda();
+    } catch {
       select.value = previous;
-      status.textContent = error ? ManageCore.friendlyError(error, "Não foi possível salvar.") : "O pagamento mudou. Reabra o atendimento.";
-      return;
+      status.textContent = "Não foi possível salvar. Tente novamente.";
+    } finally {
+      select.disabled = false;
     }
-    appointment.status_pagamento = next;
-    status.textContent = "Salvo.";
-    toast("Pagamento: " + PAYMENT_LABELS[next] + ".");
-    loadAgenda();
   };
 }
 

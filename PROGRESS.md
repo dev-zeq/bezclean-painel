@@ -163,14 +163,14 @@ Os modelos existem, mas confirmação, lembrete, pós-atendimento e cobrança ai
 ### Financeiro
 
 - [ ] Registrar pagamentos
-- [ ] Registrar formas de pagamento
+- [x] Registrar formas de pagamento
 - [ ] Controlar valores a receber
 - [ ] Criar resumo de faturamento
 - [ ] Adicionar filtros por período
-- [ ] Gerar recibo em PDF a partir do atendimento ou pagamento
-- [ ] Preencher o recibo com cliente, serviços, valores e forma de pagamento
-- [ ] Usar logo e dados cadastrais da Bezclean no recibo
-- [ ] Preparar o envio futuro do recibo pelo WhatsApp
+- [x] Gerar recibo em PDF a partir do atendimento ou pagamento
+- [x] Preencher o recibo com cliente, serviços, valores e forma de pagamento
+- [x] Usar logo e dados cadastrais da Bezclean no recibo
+- [x] Abrir o WhatsApp do cliente com a mensagem do recibo pronta
 
 ### WhatsApp e automações
 
